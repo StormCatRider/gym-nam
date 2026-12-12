@@ -2,6 +2,8 @@
 
 Calorie counter for Android 10+ (Kotlin, Jetpack Compose, Room, Material 3).
 
+**Project memory (Spanish):** full history, decisions, formulas and pending items in [docs/MEMORIA_PROYECTO.md](docs/MEMORIA_PROYECTO.md).
+
 **New to code?** Start with [docs/CODE_GUIDE.md](docs/CODE_GUIDE.md). Every source file also opens with a
 PLAIN-ENGLISH GUIDE box and has `//` notes explaining each part.
 
