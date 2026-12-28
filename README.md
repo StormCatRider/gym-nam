@@ -1,4 +1,4 @@
-# Gym & Ñam v1.1.0
+# Gym & Ñam v1.2.0
 
 Calorie counter for Android 10+ (Kotlin, Jetpack Compose, Room, Material 3).
 
@@ -13,6 +13,16 @@ PLAIN-ENGLISH GUIDE box and has `//` notes explaining each part.
    - If Studio says the wrapper is missing, go to *Settings → Build Tools → Gradle* and set
      "Distribution" to **Wrapper** (it reads `gradle/wrapper/gradle-wrapper.properties`).
 3. Turn on USB debugging on your Pixel, plug it in and press ▶ Run.
+
+## New in v1.2
+- **Exercise counts once:** your activity level now excludes workouts, and each workout adds on top.
+- **Past days keep their goal**, and editing an amount recalculates calories and macros.
+- **Faster logging:** add several foods in a row, or copy a meal or a whole day.
+- **Fixed a crash** when exporting, restoring, picking a photo or asking for permissions.
+- **Search understands plurals** (tamales, tortillas).
+- **Backups include goals and profile.** The weekly copy leaves out health details unless you turn them on.
+- **App lock, reminders, widget (dark mode and a + button) and text contrast** fixed or improved.
+- **Signing key for GitHub APKs:** see [docs/FIRMA.md](docs/FIRMA.md) (Spanish).
 
 ## New in v1.1
 - **Units:** Imperial (lb, ft/in, fl oz) or Metric (kg, cm, ml / L), chosen in setup and switchable in Settings. Data is always stored in imperial, so switching never changes your data.

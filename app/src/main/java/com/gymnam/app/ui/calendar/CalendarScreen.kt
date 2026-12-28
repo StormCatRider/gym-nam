@@ -140,7 +140,7 @@ fun CalendarScreen(vm: CalendarViewModel, contentPadding: PaddingValues, onBack:
                         Text(
                             stringResource(R.string.cal_kcal_of, nf.format(d.kcal), nf.format(d.budget)),
                             style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                            color = if (d.kcal > d.budget) over else MaterialTheme.colorScheme.onSurface,
+                            color = if (d.kcal > d.budget) macroColors(isAppDark()).overText else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.padding(top = 4.dp)
                         )
                         Text(
@@ -187,7 +187,7 @@ fun CalendarScreen(vm: CalendarViewModel, contentPadding: PaddingValues, onBack:
             if (d.exercises.isNotEmpty() || d.moods.isNotEmpty()) item(key = "extra-${d.day}") {
                 SoftCard(padding = 14.dp) {
                     d.exercises.forEach { ex ->
-                        Text("${ex.emoji}  ${ex.name} · ${ex.minutes} min · +${ex.kcal} kcal", style = MaterialTheme.typography.bodyMedium,
+                        Text("${ex.emoji}  ${ex.name} · ${ex.minutes} min · ${ex.kcal} kcal", style = MaterialTheme.typography.bodyMedium,
                             modifier = Modifier.padding(vertical = 3.dp))
                     }
                     d.moods.forEach { m ->

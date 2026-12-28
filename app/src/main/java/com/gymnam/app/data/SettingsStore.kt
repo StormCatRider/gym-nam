@@ -78,7 +78,13 @@ data class AppSettings(
     /** Extra words you typed under "Other" allergies, comma-separated ("kiwi, mustard"). */
     val otherAllergies: String = "",
     /** Changes every time you set or remove your photo, so the screen reloads it. 0 = no photo. */
-    val photoVersion: Long = 0
+    val photoVersion: Long = 0,
+    /** true = your activity level was answered WITHOUT workouts, so logged exercise adds on top. */
+    val exerciseSeparate: Boolean = false,
+    /** You closed the "review your activity level" card. */
+    val activityNoteDismissed: Boolean = false,
+    /** Weekly backup in Downloads: also include mood, symptoms, allergies and diets? OFF by default. */
+    val backupHealth: Boolean = false
 )
 
 class SettingsStore(private val context: Context) {
@@ -111,6 +117,14 @@ class SettingsStore(private val context: Context) {
         val diets = stringSetPreferencesKey("diets")
         val otherAllergies = stringPreferencesKey("other_allergies")
         val photo = longPreferencesKey("photo_version")
+        val separate = booleanPreferencesKey("exercise_separate")
+        val noteDismissed = booleanPreferencesKey("activity_note_dismissed")
+        val backupHealth = booleanPreferencesKey("backup_health")
+
+        // What goes into settings.csv. Privacy switches (internet, lock, Health Connect,
+        // widget weight) and reminders stay out: you turn those on yourself on each phone.
+        val backedUp = listOf(cal, p, c, f, water, palette, theme, name, profile, metric, separate)
+        val backedUpHealth = listOf(allergies, diets, otherAllergies)
     }
 
     // Live stream of all settings. "p[K.cal] ?: d.calories" = use the saved value,
@@ -144,7 +158,10 @@ class SettingsStore(private val context: Context) {
             allergies = p[K.allergies] ?: emptySet(),
             diets = p[K.diets] ?: emptySet(),
             otherAllergies = p[K.otherAllergies] ?: "",
-            photoVersion = p[K.photo] ?: 0
+            photoVersion = p[K.photo] ?: 0,
+            exerciseSeparate = p[K.separate] ?: false,
+            activityNoteDismissed = p[K.noteDismissed] ?: false,
+            backupHealth = p[K.backupHealth] ?: false
         )
     }
 
@@ -170,7 +187,9 @@ class SettingsStore(private val context: Context) {
     // Called when you finish setup: saves the profile and the calculated goal,
     // marks setup as done (onboarded) and clears any "not now" on goal suggestions.
     /** Saves the profile and the targets calculated from it, and marks setup as done. */
-    suspend fun saveProfile(p: Profile, t: Targets) = context.dataStore.edit {
+    // reviewed = true when you answered the activity question (which now excludes workouts).
+    suspend fun saveProfile(p: Profile, t: Targets, reviewed: Boolean = false) = context.dataStore.edit {
+        if (reviewed) it[K.separate] = true
         it[K.profile] = p.toJson(); it[K.onboarded] = true; it.remove(K.dismissed)
         it[K.cal] = t.calories; it[K.p] = t.proteinG; it[K.c] = t.carbsG; it[K.f] = t.fatG
     }
@@ -188,4 +207,36 @@ class SettingsStore(private val context: Context) {
     suspend fun setOtherAllergies(text: String) = context.dataStore.edit { it[K.otherAllergies] = text }
     /** Pass 0 when the photo was removed, or the current time when a new one was saved. */
     suspend fun setPhotoVersion(v: Long) = context.dataStore.edit { it[K.photo] = v }
+    suspend fun dismissActivityNote() = context.dataStore.edit { it[K.noteDismissed] = true }
+    suspend fun setBackupHealth(on: Boolean) = context.dataStore.edit { it[K.backupHealth] = on }
+
+    // ----- Backup -----
+    /** Settings as key -> text, for settings.csv. health = also allergies and diets. */
+    suspend fun exportForBackup(health: Boolean): Map<String, String> {
+        val p = context.dataStore.data.first()
+        return (K.backedUp + if (health) K.backedUpHealth else emptyList()).mapNotNull { k ->
+            // Lists (allergies, diets) are written as "milk,egg".
+            p[k]?.let { v -> k.name to if (v is Set<*>) v.joinToString(",") else v.toString() }
+        }.toMap()
+    }
+
+    /** Puts back what settings.csv has. Missing or damaged values are skipped, keeping yours. */
+    suspend fun importFromBackup(m: Map<String, String>) = context.dataStore.edit { e ->
+        listOf(K.cal, K.p, K.c, K.f, K.water).forEach { k ->
+            m[k.name]?.toIntOrNull()?.takeIf { it >= if (k == K.cal || k == K.water) 1 else 0 }?.let { e[k] = it }
+        }
+        listOf(K.palette, K.theme, K.name, K.otherAllergies).forEach { k -> m[k.name]?.let { e[k] = it } }
+        m[K.metric.name]?.toBooleanStrictOrNull()?.let { e[K.metric] = it }
+        // The profile and "was it answered without workouts?" belong together.
+        m[K.profile.name]?.takeIf { Profile.fromJson(it) != null }?.let {
+            // Only remove it if it's there: removing a missing number returns "nothing", and
+            // Kotlin crashes if that is the last line of this block.
+            if (K.dismissed in e) e.remove(K.dismissed)
+            e[K.profile] = it
+            e[K.separate] = m[K.separate.name]?.toBooleanStrictOrNull() ?: false
+        }
+        listOf(K.allergies, K.diets).forEach { k ->
+            m[k.name]?.let { t -> e[k] = t.split(',').filter { it.isNotBlank() }.toSet() }
+        }
+    }
 }

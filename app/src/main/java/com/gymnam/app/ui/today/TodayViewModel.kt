@@ -14,6 +14,12 @@
 // ==============================================================================
 package com.gymnam.app.ui.today
 
+import com.gymnam.app.data.manualKcal
+import com.gymnam.app.data.hcKcal
+import com.gymnam.app.data.goalFor
+import com.gymnam.app.data.currentGoal
+import com.gymnam.app.data.GoalDay
+import com.gymnam.app.data.GoalDao
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymnam.app.data.AppSettings
@@ -48,7 +54,10 @@ import java.time.LocalDate
 data class Totals(val calories: Int = 0, val protein: Double = 0.0, val carbs: Double = 0.0, val fat: Double = 0.0)
 
 // oldLb = weight your goal was based on; trendLb = your 7-day average now.
-data class GoalSuggestion(val oldLb: Double, val trendLb: Double, val profile: Profile, val targets: Targets)
+data class GoalSuggestion(val oldLb: Double, val trendLb: Double, val profile: Profile, val targets: Targets, val oldKcal: Int)
+
+// One past day you can copy foods from.
+data class CopySource(val day: Long, val entries: List<FoodEntry>)
 
 // current = days in a row you logged food; best = your record.
 data class Streak(val current: Int = 0, val best: Int = 0)
@@ -62,9 +71,12 @@ data class TodayState(
     val waterFlOz: Double = 0.0,
     val waterGoal: Int = 64,
     val exercises: List<ExerciseEntry> = emptyList(),
+    /** The goal that applies to this day (a past day keeps the goal you had then). */
+    val rule: GoalDay = AppSettings().currentGoal(0),
     val loaded: Boolean = false
 ) {
-    val burned: Int get() = exercises.sumOf { it.kcal }
+    /** Exercise calories that really add to the day (see the rules in data/DailyGoal.kt). */
+    val burned: Int get() = rule.exerciseBonus(exercises.manualKcal(), exercises.hcKcal())
     // Your budget for the day = calorie goal + exercise calories burned.
     // Example: 2,240 + 300 = 2,540 kcal.
     /** Exercise adds to the day's budget. */
@@ -99,7 +111,8 @@ class TodayViewModel(
     private val savedDao: SavedDao,
     private val tracking: TrackingDao,
     private val settings: SettingsStore,
-    private val moodDao: MoodDao
+    private val moodDao: MoodDao,
+    private val goalDao: GoalDao
 ) : ViewModel() {
 
     // The day being viewed (you can go back to past days with the arrows).
@@ -119,7 +132,9 @@ class TodayViewModel(
     // groupBy { it.meal } sorts foods into Breakfast / Lunch / Dinner / Snack.
     // WhileSubscribed(5_000) = keep listening 5 s after the screen hides (e.g. a
     // rotation), then pause to save battery.
-    val state: StateFlow<TodayState> = combine(dayData, settings.settings, _day) { data, s: AppSettings, d: LocalDate ->
+    val state: StateFlow<TodayState> = combine(dayData, settings.settings, _day, goalDao.history()) { data, s: AppSettings, d: LocalDate, history ->
+        val today = LocalDate.now().toEpochDay()
+        val rule = goalFor(d.toEpochDay(), today, s.currentGoal(today), history)
         val (entries, water, ex) = data
         TodayState(
             day = d,
@@ -130,7 +145,7 @@ class TodayViewModel(
                 carbs = entries.sumOf { it.carbsG },
                 fat = entries.sumOf { it.fatG }
             ),
-            targets = s.targets,
+            targets = rule.targets(), rule = rule,
             waterFlOz = water, waterGoal = s.waterGoalFlOz,
             exercises = ex,
             loaded = true
@@ -189,11 +204,34 @@ class TodayViewModel(
         if (kotlin.math.abs(trend - p.weightLb) < 5 || (dismissed != null && kotlin.math.abs(trend - dismissed) < 5)) null
         else {
             val np = p.copy(weightLb = trend)
-            GoalSuggestion(p.weightLb, trend, np, GoalCalculator.calculate(np).targets)
+            GoalSuggestion(p.weightLb, trend, np, GoalCalculator.calculate(np).targets, s.targets.calories)
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     // "Update" saves the new profile/goals; "Not now" remembers this weight so it doesn't nag.
+    // true = your profile still answers "how active are you?" INCLUDING workouts (before app 1.2).
+    // Today shows a card asking you to review it; until then exercise adds nothing to the day.
+    val reviewActivity: StateFlow<Boolean> = settings.settings
+        .map { it.profile != null && !it.exerciseSeparate && !it.activityNoteDismissed }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+    fun dismissActivityNote() = viewModelScope.launch { settings.dismissActivityNote() }
+
+    // ----- Copy from another day -----
+    /** Days of the last 2 weeks (before the one on screen) that have food. meal = null means the whole day. */
+    suspend fun copySources(meal: Meal?): List<CopySource> {
+        val d = _day.value.toEpochDay()
+        return dao.entriesBetween(d - 14, d - 1).filter { meal == null || it.meal == meal }
+            .groupBy { it.epochDay }.map { (day, list) -> CopySource(day, list) }.sortedByDescending { it.day }
+    }
+
+    /** Copies those foods into the day on screen. onDone gets the new ids, for "Undo". */
+    fun copyHere(s: CopySource, onDone: (List<Long>) -> Unit) = viewModelScope.launch {
+        val now = System.currentTimeMillis()
+        val day = _day.value.toEpochDay()
+        onDone(dao.insertAll(s.entries.mapIndexed { i, e -> e.copy(id = 0, epochDay = day, createdAt = now + i) }))
+    }
+    fun undoAdd(ids: List<Long>) = viewModelScope.launch { dao.deleteByIds(ids) }
+
     fun applySuggestion(g: GoalSuggestion) = viewModelScope.launch { settings.saveProfile(g.profile, g.targets) }
     fun dismissSuggestion(g: GoalSuggestion) = viewModelScope.launch { settings.dismissSuggestion(g.trendLb) }
 

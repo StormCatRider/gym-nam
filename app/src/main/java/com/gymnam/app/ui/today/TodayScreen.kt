@@ -20,6 +20,13 @@
 // ==============================================================================
 package com.gymnam.app.ui.today
 
+import com.gymnam.app.ui.theme.accentText
+import com.gymnam.app.ui.common.OutlinedButton
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.foundation.layout.size
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -57,7 +64,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,7 +117,8 @@ fun TodayScreen(
     onAddToMeal: (Meal) -> Unit,
     onEdit: (FoodEntry) -> Unit,
     onAddExercise: () -> Unit,
-    onOpenCalendar: () -> Unit
+    onOpenCalendar: () -> Unit,
+    onReviewActivity: () -> Unit
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val suggestion by vm.suggestion.collectAsStateWithLifecycle()
@@ -123,6 +131,12 @@ fun TodayScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     // toDelete / toSave = which food or meal has an open dialog (null = no dialog).
+    val reviewActivity by vm.reviewActivity.collectAsStateWithLifecycle()
+    // The open "copy from another day" sheet: its title and the days to choose from.
+    var copy by remember { mutableStateOf<Pair<String, List<CopySource>>?>(null) }
+    val copiedMsg = stringResource(R.string.copied)
+    val copyDayTitle = stringResource(R.string.copy_day)
+    fun openCopy(title: String, meal: Meal?) { scope.launch { copy = title to vm.copySources(meal) } }
     var toDelete by remember { mutableStateOf<FoodEntry?>(null) }
     var toSave by remember { mutableStateOf<Meal?>(null) }
     val savedMsg = stringResource(R.string.meal_saved)
@@ -145,6 +159,21 @@ fun TodayScreen(
         }
         // The goal-update banner. Shows e.g. "Your 7-day trend is 174.6 lb (was 180 lb).
         // New goal 2,170 kcal instead of 2,240." with "Not now" / "Update goals".
+        // Shown once to people who set their goal before app 1.2.
+        if (reviewActivity) item(key = "review-activity") {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("🏃  " + stringResource(R.string.review_activity_title), style = MaterialTheme.typography.titleSmall)
+                    Text(stringResource(R.string.review_activity_body), style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(top = 4.dp))
+                    Row(Modifier.padding(top = 8.dp)) {
+                        TextButton(onClick = { vm.dismissActivityNote() }) { Text(stringResource(R.string.not_now)) }
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(onClick = onReviewActivity) { Text(stringResource(R.string.review_activity_button)) }
+                    }
+                }
+            }
+        }
         suggestion?.let { g ->
             item(key = "suggestion") {
                 Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.fillMaxWidth()) {
@@ -153,7 +182,7 @@ fun TodayScreen(
                         Text(
                             stringResource(R.string.suggest_body, com.gymnam.app.data.Units.weight(g.trendLb, com.gymnam.app.data.LocalMetric.current),
                                 com.gymnam.app.data.Units.weight(g.oldLb, com.gymnam.app.data.LocalMetric.current),
-                                state.targets.calories, g.targets.calories),
+                                g.oldKcal, g.targets.calories),
                             style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp)
                         )
                         Row(Modifier.padding(top = 8.dp)) {
@@ -202,16 +231,24 @@ fun TodayScreen(
                 meal = meal,
                 entries = state.byMeal[meal].orEmpty(),
                 onAdd = { onAddToMeal(meal) },
+                onCopy = { title -> openCopy(title, meal) },
                 onSave = { toSave = meal },
                 onEdit = onEdit,
-                onLongPress = {
+                onOptions = {
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     toDelete = it
                 }
             )
         }
         item {
-            ExerciseCard(state.exercises, onAdd = onAddExercise, onLongPress = { e ->
+            OutlinedButton(onClick = { openCopy(copyDayTitle, null) }, shape = CircleShape, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(copyDayTitle)
+            }
+        }
+        item {
+            ExerciseCard(state.exercises, state.burned, state.rule.includedActive == null, onAdd = onAddExercise, onDelete = { e ->
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 vm.deleteExercise(e)
                 scope.launch {
@@ -222,7 +259,7 @@ fun TodayScreen(
         }
         // "How do you feel?" mood log.
         item {
-            MoodCard(moods, onPick = { moodFood = null; moodSheet = it }, onLongPress = { m ->
+            MoodCard(moods, onPick = { moodFood = null; moodSheet = it }, onDelete = { m ->
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 vm.deleteMood(m)
                 scope.launch {
@@ -238,6 +275,19 @@ fun TodayScreen(
     }
 
     // Dialog: name and save this meal's foods as a "My meal".
+    copy?.let { (title, sources) ->
+        CopySheet(title, sources, onDismiss = { copy = null }, onPick = { s ->
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            copy = null
+            vm.copyHere(s) { ids ->
+                scope.launch {
+                    if (snackbar.showSnackbar(copiedMsg, undoLabel, duration = SnackbarDuration.Short) ==
+                        SnackbarResult.ActionPerformed) vm.undoAdd(ids)
+                }
+            }
+        })
+    }
+
     toSave?.let { meal ->
         val mealLabel = stringResource(meal.labelRes())
         var name by remember(meal) { mutableStateOf(mealLabel) }
@@ -353,10 +403,13 @@ private fun MealCard(
     meal: Meal,
     entries: List<FoodEntry>,
     onAdd: () -> Unit,
+    onCopy: (String) -> Unit,
     onSave: () -> Unit,
     onEdit: (FoodEntry) -> Unit,
-    onLongPress: (FoodEntry) -> Unit
+    onOptions: (FoodEntry) -> Unit
 ) {
+    var menu by remember { mutableStateOf(false) }
+    val copyTitle = stringResource(R.string.copy_meal)
     SoftCard(Modifier.animateContentSize(), padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(meal.emoji(), style = MaterialTheme.typography.titleLarge)
@@ -369,12 +422,20 @@ private fun MealCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            if (entries.isNotEmpty()) IconButton(onClick = onSave) {
-                Icon(Icons.Outlined.BookmarkAdd, stringResource(R.string.save_meal),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // ⋮ menu: copy this meal from another day, or save it to My meals.
+            Box {
+                IconButton(onClick = { menu = true }) {
+                    Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                DropdownMenu(menu, { menu = false }) {
+                    DropdownMenuItem({ Text(copyTitle) }, { menu = false; onCopy(copyTitle) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCopy, null) })
+                    if (entries.isNotEmpty()) DropdownMenuItem({ Text(stringResource(R.string.save_meal)) }, { menu = false; onSave() },
+                        leadingIcon = { Icon(Icons.Outlined.BookmarkAdd, null) })
+                }
             }
             IconButton(onClick = onAdd) {
-                Icon(Icons.Filled.Add, stringResource(R.string.add), tint = MaterialTheme.colorScheme.primary)
+                Icon(Icons.Filled.Add, stringResource(R.string.add), tint = accentText())
             }
         }
         if (entries.isEmpty()) {
@@ -385,7 +446,7 @@ private fun MealCard(
                 modifier = Modifier.padding(start = 4.dp, top = 2.dp, bottom = 4.dp)
             )
         } else {
-            entries.forEach { e -> EntryRow(e, { onEdit(e) }, { onLongPress(e) }) }
+            entries.forEach { e -> EntryRow(e, { onEdit(e) }, { onOptions(e) }) }
         }
     }
 }
@@ -393,11 +454,11 @@ private fun MealCard(
 // One food line: emoji, name, amount ("150 g") and its calories.
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun EntryRow(e: FoodEntry, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun EntryRow(e: FoodEntry, onClick: () -> Unit, onOptions: () -> Unit) {
     Row(
         Modifier.fillMaxWidth()
             .clip(MaterialTheme.shapes.medium)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .combinedClickable(onClick = onClick, onLongClick = onOptions)
             .padding(vertical = 8.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -414,5 +475,9 @@ private fun EntryRow(e: FoodEntry, onClick: () -> Unit, onLongClick: () -> Unit)
             )
         }
         Text(stringResource(R.string.kcal_value, e.calories), style = MaterialTheme.typography.labelLarge)
+        // Same options as a long press, but visible.
+        IconButton(onClick = onOptions) {
+            Icon(Icons.Filled.MoreVert, stringResource(R.string.more_options), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

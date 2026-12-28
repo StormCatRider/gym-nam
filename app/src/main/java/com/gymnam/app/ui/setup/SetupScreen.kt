@@ -48,7 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -221,7 +221,7 @@ private fun AboutStep(vm: SetupViewModel) {
 
 @Composable
 private fun ActivityStep(vm: SetupViewModel) {
-    StepTitle(R.string.setup_activity_title)
+    StepTitle(R.string.setup_activity_title, R.string.setup_activity_body)
     val labels = mapOf(
         ActivityLevel.SEDENTARY to (R.string.act_sedentary to R.string.act_sedentary_d),
         ActivityLevel.LIGHT to (R.string.act_light to R.string.act_light_d),

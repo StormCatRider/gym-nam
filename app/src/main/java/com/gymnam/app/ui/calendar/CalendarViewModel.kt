@@ -11,6 +11,11 @@
 // ==============================================================================
 package com.gymnam.app.ui.calendar
 
+import com.gymnam.app.data.manualKcal
+import com.gymnam.app.data.hcKcal
+import com.gymnam.app.data.goalFor
+import com.gymnam.app.data.currentGoal
+import com.gymnam.app.data.GoalDao
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymnam.app.data.ExerciseEntry
@@ -53,7 +58,8 @@ class CalendarViewModel(
     private val food: FoodDao,
     private val tracking: TrackingDao,
     private val moodDao: MoodDao,
-    private val settings: SettingsStore
+    private val settings: SettingsStore,
+    private val goals: GoalDao
 ) : ViewModel() {
     val month = MutableStateFlow(YearMonth.now())
     val selected = MutableStateFlow(LocalDate.now())
@@ -62,23 +68,29 @@ class CalendarViewModel(
     val monthInfo: StateFlow<Map<Long, DayInfo>> = month.flatMapLatest { ym ->
         val first = ym.atDay(1).toEpochDay()
         val last = ym.atEndOfMonth().toEpochDay()
-        combine(food.dayTotals(first), tracking.burnedTotals(first), moodDao.between(first, last), settings.settings) { totals, burned, moods, s ->
-            val burnedBy = burned.associate { it.epochDay to it.value.toInt() }
+        val today = LocalDate.now().toEpochDay()
+        combine(food.dayTotals(first), tracking.burnedByDay(first), moodDao.between(first, last), settings.settings, goals.history()) { totals, burned, moods, s, history ->
+            val burnedBy = burned.associateBy { it.epochDay }
+            val current = s.currentGoal(today)
             val worst = moods.groupBy { it.epochDay }.mapValues { (_, l) -> l.minOf { it.mood } }
             (first..last).associateWith { d ->
                 val t = totals.firstOrNull { it.epochDay == d }
-                DayInfo(t?.kcal?.toInt() ?: 0, s.targets.calories + (burnedBy[d] ?: 0), worst[d])
+                // Each day is compared with the goal you had on that day.
+                val b = burnedBy[d]
+                DayInfo(t?.kcal?.toInt() ?: 0, goalFor(d, today, current, history).budget(b?.manual ?: 0, b?.hc ?: 0), worst[d])
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     val detail: StateFlow<DayDetail> = selected.flatMapLatest { d ->
         val e = d.toEpochDay()
-        combine(food.entriesForDay(e), tracking.waterForDay(e), tracking.exerciseForDay(e), moodDao.forDay(e), settings.settings) { f, w, ex, m, s ->
+        combine(food.entriesForDay(e), tracking.waterForDay(e), tracking.exerciseForDay(e), moodDao.forDay(e),
+            combine(settings.settings, goals.history()) { s, h -> s to h }) { f, w, ex, m, (s, history) ->
+            val today = LocalDate.now().toEpochDay()
             DayDetail(
                 day = d, byMeal = f.groupBy { it.meal },
                 kcal = f.sumOf { it.calories }, protein = f.sumOf { it.proteinG }, carbs = f.sumOf { it.carbsG }, fat = f.sumOf { it.fatG },
-                budget = s.targets.calories + ex.sumOf { it.kcal },
+                budget = goalFor(e, today, s.currentGoal(today), history).budget(ex.manualKcal(), ex.hcKcal()),
                 waterFlOz = w, exercises = ex, moods = m
             )
         }

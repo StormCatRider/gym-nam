@@ -99,10 +99,13 @@ interface TrackingDao {
     @Query("SELECT * FROM exercise_entries WHERE epochDay = :day ORDER BY createdAt")
     fun exerciseForDay(day: Long): Flow<List<ExerciseEntry>>
     // Total exercise calories for one day.
-    @Query("SELECT COALESCE(SUM(kcal), 0) FROM exercise_entries WHERE epochDay = :day")
-    suspend fun burnedNow(day: Long): Int
-    @Query("SELECT epochDay, SUM(kcal) AS value FROM exercise_entries WHERE epochDay >= :from GROUP BY epochDay ORDER BY epochDay")
-    fun burnedTotals(from: Long): Flow<List<DayValue>>
+    @Query("SELECT * FROM exercise_entries WHERE epochDay = :day")
+    suspend fun exerciseNow(day: Long): List<ExerciseEntry>
+    // One row per day, with hand-logged and Health Connect calories in separate columns.
+    @Query("SELECT epochDay, SUM(CASE WHEN source = 'hc' THEN 0 ELSE kcal END) AS manual, " +
+        "SUM(CASE WHEN source = 'hc' THEN kcal ELSE 0 END) AS hc " +
+        "FROM exercise_entries WHERE epochDay >= :from GROUP BY epochDay ORDER BY epochDay")
+    fun burnedByDay(from: Long): Flow<List<BurnDay>>
 
     // Backup
     @Query("SELECT * FROM weight_entries") suspend fun allWeights(): List<WeightEntry>

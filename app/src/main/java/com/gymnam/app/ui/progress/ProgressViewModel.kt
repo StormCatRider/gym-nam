@@ -7,6 +7,9 @@
 // ==============================================================================
 package com.gymnam.app.ui.progress
 
+import com.gymnam.app.data.goalFor
+import com.gymnam.app.data.currentGoal
+import com.gymnam.app.data.GoalDao
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gymnam.app.data.DayTotal
@@ -32,7 +35,7 @@ enum class Range(val days: Int) { WEEK(7), MONTH(30), QUARTER(90), YEAR(365) }
 data class Point(val day: Long, val value: Double)
 
 // One line of the history list: calories, protein, exercise, number of foods.
-data class HistoryRow(val day: Long, val kcal: Int, val protein: Int, val burned: Int, val items: Int)
+data class HistoryRow(val day: Long, val kcal: Int, val protein: Int, val burned: Int, val items: Int, val budget: Int)
 
 // Everything the Progress screen shows.
 data class ProgressState(
@@ -48,6 +51,8 @@ data class ProgressState(
     /** Calories eaten per day for every day in range (0 = nothing logged). */
     val kcalByDay: List<Point> = emptyList(),
     val goal: Int = 2000,
+    /** What you could eat each day: the goal you had THEN + exercise that counts. */
+    val budgets: Map<Long, Int> = emptyMap(),
     val avgKcal: Int = 0,
     val avgProtein: Int = 0,
     val avgWater: Int = 0,
@@ -74,7 +79,8 @@ fun movingAverage(weights: List<WeightEntry>): List<Point> = weights.map { w ->
 class ProgressViewModel(
     foodDao: FoodDao,
     tracking: TrackingDao,
-    settings: SettingsStore
+    settings: SettingsStore,
+    goals: GoalDao
 ) : ViewModel() {
 
     val range = MutableStateFlow(Range.MONTH)
@@ -88,12 +94,17 @@ class ProgressViewModel(
         combine(
             tracking.weightsSince(from - 6),   // 6 extra days so the first trend point is a full week
             foodDao.dayTotals(from),
-            tracking.burnedTotals(from),
+            tracking.burnedByDay(from),
             tracking.waterTotals(from),
-            combine(settings.settings, foodDao.loggedDays()) { s, d -> s to d }
+            combine(settings.settings, foodDao.loggedDays(), goals.history()) { s, d, h -> Triple(s, d, h) }
         ) { weights, totals, burned, water, sd ->
-            val (s, logged) = sd
-            build(r, from, today, weights, totals, burned.associate { it.epochDay to it.value.toInt() },
+            val (s, logged, history) = sd
+            val current = s.currentGoal(today)
+            val burnedBy = burned.associateBy { it.epochDay }
+            val budgets = (from..today).associateWith { d ->
+                goalFor(d, today, current, history).budget(burnedBy[d]?.manual ?: 0, burnedBy[d]?.hc ?: 0)
+            }
+            build(r, from, today, weights, totals, burned.associate { it.epochDay to it.manual + it.hc }, budgets,
                 water, s.targets.calories, s.waterGoalFlOz, streaks(logged, today))
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProgressState())
@@ -103,7 +114,7 @@ class ProgressViewModel(
     // (negative = you lost weight). Days with nothing logged show 0 on the chart.
     private fun build(
         r: Range, from: Long, today: Long, weights: List<WeightEntry>, totals: List<DayTotal>,
-        burned: Map<Long, Int>, water: List<com.gymnam.app.data.DayValue>, goal: Int, waterGoal: Int, streak: Streak
+        burned: Map<Long, Int>, budgets: Map<Long, Int>, water: List<com.gymnam.app.data.DayValue>, goal: Int, waterGoal: Int, streak: Streak
     ): ProgressState {
         val trendAll = movingAverage(weights)
         val inRange = weights.filter { it.epochDay >= from }
@@ -119,6 +130,7 @@ class ProgressViewModel(
             changeLb = if (trend.size >= 2) trend.last().value - trend.first().value else null,
             kcalByDay = (from..today).map { d -> Point(d, byDay[d]?.kcal ?: 0.0) },
             goal = goal,
+            budgets = budgets,
             avgKcal = if (logged.isEmpty()) 0 else (logged.sumOf { it.kcal } / logged.size).toInt(),
             avgProtein = if (logged.isEmpty()) 0 else (logged.sumOf { it.protein } / logged.size).toInt(),
             avgWater = if (water.isEmpty()) 0 else (water.sumOf { it.value } / water.size).toInt(),
@@ -126,7 +138,7 @@ class ProgressViewModel(
             daysLogged = logged.size,
             streak = streak,
             history = logged.sortedByDescending { it.epochDay }.map {
-                HistoryRow(it.epochDay, it.kcal.toInt(), it.protein.toInt(), burned[it.epochDay] ?: 0, it.items)
+                HistoryRow(it.epochDay, it.kcal.toInt(), it.protein.toInt(), burned[it.epochDay] ?: 0, it.items, budgets[it.epochDay] ?: goal)
             }
         )
     }

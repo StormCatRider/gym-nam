@@ -62,7 +62,7 @@ class SetupViewModel(
     var inches by mutableStateOf("")
     var weight by mutableStateOf("")
     var bodyFat by mutableStateOf("")
-    var activity by mutableStateOf(ActivityLevel.MODERATE)
+    var activity by mutableStateOf(ActivityLevel.LIGHT)
     var goal by mutableStateOf(GoalType.LOSE)
     var rate by mutableStateOf(1.0)
     var formula by mutableStateOf(Formula.MIFFLIN)
@@ -80,7 +80,9 @@ class SetupViewModel(
                 sex = p.sex; age = p.age.toString()
                 fillHeight(p.heightIn)
                 weight = fmtNum(Units.weightValue(p.weightLb, metric)); bodyFat = p.bodyFatPct?.let(::fmtNum).orEmpty()
-                activity = p.activity; goal = p.goal; rate = if (p.rateLbWeek > 0) p.rateLbWeek else rate
+                // Before app 1.2 this answer included workouts, so it has to be chosen again.
+                if (s.exerciseSeparate) activity = p.activity
+                goal = p.goal; rate = if (p.rateLbWeek > 0) p.rateLbWeek else rate
                 formula = p.formula; proteinPerLb = p.proteinPerLb.toFloat()
             }
             tracking.latestWeightNow()?.let { weight = fmtNum(Units.weightValue(it.lb, metric)) }
@@ -173,7 +175,7 @@ class SetupViewModel(
         val p = profile() ?: return
         val r = GoalCalculator.calculate(p)
         viewModelScope.launch {
-            settings.saveProfile(p, r.targets)
+            settings.saveProfile(p, r.targets, reviewed = true)
             tracking.upsertWeight(WeightEntry(epochDay = LocalDate.now().toEpochDay(), lb = p.weightLb))
             onDone()
         }

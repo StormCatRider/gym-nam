@@ -69,12 +69,12 @@ class Catalog(private val context: Context) {
     suspend fun search(query: String, spanish: Boolean, limit: Int = 60): List<FoodItem> {
         val q = normalize(query)
         if (q.isBlank()) return emptyList()
-        val words = q.split(' ').filter { it.isNotBlank() }
+        val words = searchWords(query)
         return withContext(Dispatchers.Default) {
             load().asSequence()
                 .mapNotNull { r ->
-                    val inEn = words.all { r.keyEn.contains(it) }
-                    val inEs = words.all { r.keyEs.contains(it) }
+                    val inEn = matches(r.keyEn, words)
+                    val inEs = matches(r.keyEs, words)
                     if (!inEn && !inEs) return@mapNotNull null
                     val key = if (spanish && inEs || !inEn) r.keyEs else r.keyEn
                     val score = when {
@@ -107,6 +107,33 @@ class Catalog(private val context: Context) {
     }
 
     companion object {
+        // Little joining words that don't change the meaning ("tacos DE pastor" = "taco AL pastor").
+        private val JOINERS = setOf("de", "del", "al", "a", "la", "el", "los", "las", "con", "y", "of", "the", "with", "and")
+
+        /** The words to look for. Joining words are ignored, unless that's all you typed. */
+        fun searchWords(query: String): List<String> {
+            val all = normalize(query).split(' ', ',').filter { it.isNotBlank() }
+            return all.filter { it !in JOINERS }.ifEmpty { all }
+        }
+
+        /** Possible singulars: tortillas -> tortilla; tamales -> tamale, tamal; nueces -> nuez; berries -> berry. */
+        private fun singulars(w: String): List<String> = buildList {
+            if (w.length < 4 || !w.endsWith("s")) return@buildList
+            add(w.dropLast(1))
+            if (w.length >= 5 && w.endsWith("es")) add(w.dropLast(2))
+            if (w.length >= 5 && w.endsWith("ces")) add(w.dropLast(3) + "z")
+            if (w.length >= 5 && w.endsWith("ies")) add(w.dropLast(3) + "y")
+        }
+
+        /**
+         * Does this (already normalized) name have every word? A plural also finds its singular,
+         * but only as a whole word, so "leches" doesn't bring up "lechuga".
+         */
+        fun matches(name: String, words: List<String>): Boolean {
+            val parts by lazy { name.split(' ', ',', '/') }
+            return words.all { w -> name.contains(w) || singulars(w).any { it in parts } }
+        }
+
         // Makes text easy to compare: lowercase, remove accents (á -> a, ñ -> n), turn odd
         // symbols into spaces and squeeze double spaces. "Plátano" -> "platano".
         /** Lowercase, strip accents (á→a, ñ→n), collapse spaces, so "platano" finds "Plátano". */

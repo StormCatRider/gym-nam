@@ -240,7 +240,7 @@
     <string name="avg_protein">Avg protein</string>
     <string name="goal">Goal</string>
     <string name="backup_title">Backup &amp; restore</string>
-    <string name="backup_body">Export makes a .zip of CSV files (food log, weight, water, exercise, My foods, My meals, fridge, recipes). It opens in Excel or Sheets. Restore replaces your current data with a backup.</string>
+    <string name="backup_body">Export makes a .zip of CSV files with everything you log plus your goals, profile, allergies and look. It opens in Excel or Sheets. Restore replaces your current data with a backup.</string>
     <string name="backup_exported">Backup exported</string>
     <string name="backup_failed">Backup failed. Try another location or file.</string>
     <string name="backup_restored">Restored (%1$d foods in your log)</string>
@@ -248,7 +248,7 @@
     <string name="export">Export</string>
     <string name="restore">Restore</string>
     <string name="restore_confirm_title">Restore this backup?</string>
-    <string name="restore_confirm_body">Everything in the app (food log, weight, water, exercise, My foods, My meals, fridge, recipes) will be replaced by the backup. Settings and goals stay as they are.</string>
+    <string name="restore_confirm_body">Everything you logged will be replaced by the backup, and also your goals and profile if the backup has them. The app lock, internet, Health Connect and reminders stay as they are.</string>
     <string name="best_streak">Best streak: %1$d days</string>
     <string name="days_logged">days logged</string>
     <string name="burn_estimate">Estimate: %1$s MET × your %2$s × time. Edit it if your watch says otherwise.</string>
@@ -261,7 +261,7 @@
     <string name="trend_7d">7-day trend</string>
     <string name="eaten_of_goal_burned">%1$d of %2$d kcal (+%3$d from exercise)</string>
     <string name="exercise">Exercise</string>
-    <string name="exercise_empty">Tap + to log a workout. Burned calories add to today’s budget.</string>
+    <string name="exercise_empty">Tap + to log a workout.</string>
     <string name="history">History</string>
     <string name="log_weight">Log weight</string>
     <string name="weight">Weight</string>
@@ -290,15 +290,15 @@
 
     <!-- Stage 5 -->
     <string name="act_sedentary">Sedentary</string>
-    <string name="act_sedentary_d">Desk job, little exercise</string>
+    <string name="act_sedentary_d">Sitting most of the day (office, driving)</string>
     <string name="act_light">Lightly active</string>
-    <string name="act_light_d">Light exercise 1–3 days a week</string>
+    <string name="act_light_d">On your feet part of the day (teaching, retail)</string>
     <string name="act_moderate">Moderately active</string>
-    <string name="act_moderate_d">Exercise 3–5 days a week</string>
+    <string name="act_moderate_d">Standing or walking most of the day (waiting tables, nursing)</string>
     <string name="act_active">Very active</string>
-    <string name="act_active_d">Hard exercise 6–7 days a week</string>
+    <string name="act_active_d">Physical work most of the day (construction, farming)</string>
     <string name="act_very_active">Extremely active</string>
-    <string name="act_very_active_d">Physical job plus hard training</string>
+    <string name="act_very_active_d">Very heavy physical work all day</string>
     <string name="age">Age</string>
     <string name="years">years</string>
     <string name="height">Height</string>
@@ -329,7 +329,7 @@
     <string name="hc_denied">Health Connect stays off: not all permissions were allowed.</string>
     <string name="hc_unavailable">Health Connect isn’t available on this phone. Install or update it from the Play Store.</string>
     <string name="hc_manage">Manage Health Connect permissions</string>
-    <string name="hc_double_note">Tip: if your watch already counts a workout in active calories, don’t also log it by hand, or it counts twice.</string>
+    <string name="hc_double_note">If your watch already counts a workout you also log by hand, only the larger of the two is added.</string>
     <string name="how_calculated">How we calculated it</string>
     <string name="lock_title">App lock</string>
     <string name="lock_body">Ask for fingerprint, face or your phone PIN when opening the app.</string>
@@ -359,7 +359,7 @@
     <string name="rate_note_gain">Slow gains (0.25–0.5 lb a week) keep fat gain lower.</string>
     <string name="setup_about_title">About you</string>
     <string name="setup_about_body">Used only to calculate your daily target. Stays on this phone.</string>
-    <string name="setup_activity_title">How active are you?</string>
+    <string name="setup_activity_title">What is your day like, without workouts?</string>
     <string name="setup_goal_title">What’s your goal?</string>
     <string name="setup_formula_title">Formula &amp; protein</string>
     <string name="setup_result_title">Your daily target</string>
@@ -474,4 +474,24 @@
     <string name="mood_doctor_note">If you have trouble breathing, swelling of the face or throat, or feel very sick, get medical help right away.</string>
     <string name="made_me_sick">It made me feel sick</string>
     <string name="calc_fat_metric">Fat = 25%% of calories ÷ 9 (at least 0.66 g/kg) = %1$d g</string>
+
+    <!-- App 1.2 -->
+    <string name="copy_meal">Copy from another day</string>
+    <string name="copy_day">Copy a whole day</string>
+    <string name="copy_hint">Tap a day to copy its foods here.</string>
+    <string name="copy_none">Nothing logged in the previous 2 weeks.</string>
+    <string name="copied">Copied</string>
+    <string name="more_options">More options</string>
+    <string name="done_count">Done (%1$d)</string>
+    <string name="amount_recalc">Changing the amount recalculates calories and macros.</string>
+    <string name="exercise_adds">Adds %1$d kcal to your day.</string>
+    <string name="exercise_partly">Adds %1$d kcal to your day; the rest is already in your goal or counted by your watch.</string>
+    <string name="exercise_in_goal">Not added: your goal already includes exercise.</string>
+    <string name="review_activity_title">Review your activity level</string>
+    <string name="review_activity_body">Your goal already included workouts, and logging them counted them twice. Now you choose your activity without workouts, and each workout adds on top. Until you review it, exercise adds nothing.</string>
+    <string name="review_activity_button">Review</string>
+    <string name="setup_activity_body">Don’t count workouts: they add on top when you log them.</string>
+    <string name="backup_health">Include mood and allergies</string>
+    <string name="backup_health_hint">Off by default: Downloads is a shared folder. A manual export always includes everything.</string>
+    <string name="widget_macros">P %1$d · C %2$d · F %3$d g</string>
 </resources>

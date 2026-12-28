@@ -45,7 +45,7 @@ interface FoodDao {
     suspend fun insert(entry: FoodEntry): Long
 
     @Insert
-    suspend fun insertAll(entries: List<FoodEntry>)
+    suspend fun insertAll(entries: List<FoodEntry>): List<Long>
 
     @Query("SELECT * FROM food_entries WHERE epochDay = :day")
     suspend fun entriesForDayNow(day: Long): List<FoodEntry>
@@ -70,6 +70,14 @@ interface FoodDao {
 
     @Delete
     suspend fun delete(entry: FoodEntry)
+
+    // Used by "Undo" after adding or copying foods.
+    @Query("DELETE FROM food_entries WHERE id IN (:ids)")
+    suspend fun deleteByIds(ids: List<Long>)
+
+    // Used by "Copy from another day".
+    @Query("SELECT * FROM food_entries WHERE epochDay BETWEEN :from AND :to ORDER BY epochDay DESC, createdAt")
+    suspend fun entriesBetween(from: Long, to: Long): List<FoodEntry>
 }
 
 // The answer shape of dayTotals(): one day's totals.

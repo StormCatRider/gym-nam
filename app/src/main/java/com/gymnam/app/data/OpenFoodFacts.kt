@@ -67,7 +67,7 @@ class OpenFoodFacts(private val settings: SettingsStore) {
             connectTimeout = 10_000
             readTimeout = 15_000
             // OFF asks apps to identify themselves; this is generic and holds no personal data.
-            setRequestProperty("User-Agent", "GymNam/0.2 (Android; personal calorie app)")
+            setRequestProperty("User-Agent", "GymNam/1.2 (Android; personal calorie app)")
             setRequestProperty("Accept", "application/json")
         }
         try {

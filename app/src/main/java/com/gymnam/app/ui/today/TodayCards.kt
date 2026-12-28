@@ -5,10 +5,13 @@
 //  - WaterCard: glasses (8 fl oz each), a blue progress bar, and +8 / +12 / +16
 //    fl oz buttons. Example: goal 64 fl oz -> 8 glasses.
 //  - ExerciseCard: today's workouts and the total calories they added.
-//    Long-press a workout to delete it.
+//    The bin icon deletes a workout. If only part of it adds to your day (or none),
+//    a note explains why (rules in data/DailyGoal.kt).
 // ==============================================================================
 package com.gymnam.app.ui.today
 
+import com.gymnam.app.ui.theme.accentText
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -96,7 +99,7 @@ fun WaterCard(flOz: Double, goal: Int, onAdd: (Double) -> Unit, onUndo: () -> Un
 // Health Connect are labeled "Health Connect".
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ExerciseCard(list: List<ExerciseEntry>, onAdd: () -> Unit, onLongPress: (ExerciseEntry) -> Unit) {
+fun ExerciseCard(list: List<ExerciseEntry>, counted: Int, goalHasExercise: Boolean, onAdd: () -> Unit, onDelete: (ExerciseEntry) -> Unit) {
     SoftCard(Modifier.animateContentSize(), padding = 16.dp) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("🏃", style = MaterialTheme.typography.titleLarge)
@@ -104,14 +107,14 @@ fun ExerciseCard(list: List<ExerciseEntry>, onAdd: () -> Unit, onLongPress: (Exe
             Text(stringResource(R.string.exercise), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             if (list.isNotEmpty()) Text(stringResource(R.string.burned_kcal, list.sumOf { it.kcal }),
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, stringResource(R.string.add), tint = MaterialTheme.colorScheme.primary) }
+            IconButton(onClick = onAdd) { Icon(Icons.Filled.Add, stringResource(R.string.add), tint = accentText()) }
         }
         if (list.isEmpty()) Text(stringResource(R.string.exercise_empty), style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
         list.forEach { e ->
             Row(
                 Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-                    .combinedClickable(onClick = {}, onLongClick = { onLongPress(e) })
+                    .combinedClickable(onClick = {}, onLongClick = { onDelete(e) })
                     .padding(vertical = 8.dp, horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -124,8 +127,19 @@ fun ExerciseCard(list: List<ExerciseEntry>, onAdd: () -> Unit, onLongPress: (Exe
                     if (e.source == "hc") Text("Health Connect", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Text("+${e.kcal} kcal", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(stringResource(R.string.kcal_value, e.kcal), style = MaterialTheme.typography.labelLarge)
+                // Health Connect entries come back on the next sync, so they have no bin.
+                if (e.source != "hc") IconButton(onClick = { onDelete(e) }) {
+                    Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
+        if (list.isNotEmpty()) Text(
+            if (goalHasExercise) stringResource(R.string.exercise_in_goal)
+            else if (counted < list.sumOf { it.kcal }) stringResource(R.string.exercise_partly, counted)
+            else stringResource(R.string.exercise_adds, counted),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp, top = 4.dp)
+        )
     }
 }

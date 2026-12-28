@@ -18,6 +18,11 @@
 // ==============================================================================
 package com.gymnam.app
 
+import kotlinx.coroutines.flow.filter
+import com.gymnam.app.data.currentGoal
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import android.app.Application
 import androidx.glance.appwidget.updateAll
 import com.gymnam.app.data.AppDatabase
@@ -62,6 +67,11 @@ class GymNamApp : Application() {
     val mealDb: MealDb by lazy { MealDb(settings, catalog) }
     val builtInRecipes: BuiltInRecipes by lazy { BuiltInRecipes(this) }
 
+    // App lock state. It lives here (not in the window) so rotating the phone doesn't ask
+    // again, but it's forgotten as soon as Android closes the app: then it starts LOCKED.
+    var unlocked by mutableStateOf(false)
+    var backgroundAt = 0L      // when the app went to the background (0 = never)
+
     // A "scope" is a place where background jobs run. Jobs started here live as long
     // as the app is running, no matter which screen is open.
     /** Background work tied to the app process (not to any screen). */
@@ -85,6 +95,19 @@ class GymNamApp : Application() {
         // Weekly auto-backup follows the Settings switch.
         appScope.launch {
             settings.settings.map { it.autoBackup }.distinctUntilChanged().collect { Backup.schedule(this@GymNamApp, it) }
+        }
+
+        // Goal history: when your goal changes, write down the new one with today's date, so
+        // past days keep being compared with the goal you had then (see data/DailyGoal.kt).
+        // The very first record starts at day 0 = "since always".
+        appScope.launch {
+            settings.settings.filter { it.onboarded }.map { it.currentGoal(0) }.distinctUntilChanged().collect { goal ->
+                runCatching {
+                    val last = db.goalDao().latest()
+                    if (last == null) db.goalDao().save(goal)
+                    else if (last.copy(epochDay = 0) != goal) db.goalDao().save(goal.copy(epochDay = LocalDate.now().toEpochDay()))
+                }
+            }
         }
 
         // Reminders follow their Settings switches.

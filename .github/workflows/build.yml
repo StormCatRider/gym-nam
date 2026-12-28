@@ -40,8 +40,24 @@ jobs:
         with:
           gradle-version: "8.11.1"
 
+      # Always sign with the same key, so a new APK installs over the old one without losing
+      # data. The key is the repository secret ANDROID_KEYSTORE_B64 (how to add it: docs/FIRMA.md).
+      - name: Get the signing key
+        env:
+          KEY_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KEY_B64" ]; then
+            printf '%s' "$KEY_B64" | base64 -d > "$RUNNER_TEMP/gymnam.keystore"
+            echo "GYMNAM_KEYSTORE=$RUNNER_TEMP/gymnam.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No signing key yet: this APK can't update an installed app. See docs/FIRMA.md"
+          fi
+
       - name: Build debug + release APKs
         id: build
+        env:
+          GYMNAM_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GYMNAM_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           set +e
           gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon --console=plain 2>&1 | tee build.log

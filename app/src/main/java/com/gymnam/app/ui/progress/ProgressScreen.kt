@@ -150,7 +150,7 @@ fun ProgressScreen(
                     Stat(stringResource(R.string.goal), stringResource(R.string.kcal_value, s.goal))
                     Stat(stringResource(R.string.avg_protein), "${s.avgProtein} g")
                 }
-                CaloriesChart(s.kcalByDay, s.goal, over)
+                CaloriesChart(s.kcalByDay, s.goal, over, s.budgets)
                 if (s.range.days > 60) Text(stringResource(R.string.weekly_avg_note), style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }
@@ -180,14 +180,14 @@ fun ProgressScreen(
                             Text(
                                 buildList {
                                     add(stringResource(R.string.protein_short, h.protein))
-                                    if (h.burned > 0) add("🏃 +${h.burned}")
+                                    if (h.burned > 0) add("🏃 ${h.burned}")
                                 }.joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         Text(
                             stringResource(R.string.kcal_value, h.kcal), style = MaterialTheme.typography.labelLarge,
-                            color = if (h.kcal > s.goal + h.burned) over else MaterialTheme.colorScheme.onSurface
+                            color = if (h.kcal > h.budget) macroColors(isAppDark()).overText else MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }

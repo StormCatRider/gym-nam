@@ -11,6 +11,7 @@
 //  recipes        your own recipes           weight_entries, water_entries,
 //  exercise_entries  the tracking cards on Today
 //  mood_entries   the mood log ("How do you feel?", added in app 1.1 = database v5)
+//  goal_history   which goal you had on each date (added in app 1.2 = database v6)
 //
 // VERSIONS AND MIGRATIONS: each time the app gained new tables (stages 2, 3, 4 and v1.1)
 // the database "version" went up. A "migration" is the step that adds the new
@@ -40,13 +41,14 @@ class Converters {
     @TypeConverter fun stringToFridgeUnit(s: String): FridgeUnit = FridgeUnit.valueOf(s)
 }
 
-// The list of tables and the current version number (5).
+// The list of tables and the current version number (6).
 @Database(
     entities = [
         FoodEntry::class, SavedFood::class, SavedMeal::class, FridgeItem::class, Recipe::class,
-        WeightEntry::class, WaterEntry::class, ExerciseEntry::class, MoodEntry::class
+        WeightEntry::class, WaterEntry::class, ExerciseEntry::class, MoodEntry::class,
+        GoalDay::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 // Each "fun xxxDao()" hands out one menu of database actions (see the Dao files).
@@ -58,6 +60,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun recipeDao(): RecipeDao
     abstract fun trackingDao(): TrackingDao
     abstract fun moodDao(): MoodDao
+    abstract fun goalDao(): GoalDao
 
     companion object {
         // CREATE TABLE IF NOT EXISTS = make the table only if it isn't there yet.
@@ -137,9 +140,20 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        /** v5 -> v6 (app 1.2): adds the goal history. It starts empty; GymNamApp fills in your current goal. */
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `goal_history` (`epochDay` INTEGER NOT NULL, `calories` INTEGER NOT NULL, " +
+                        "`proteinG` INTEGER NOT NULL, `carbsG` INTEGER NOT NULL, `fatG` INTEGER NOT NULL, " +
+                        "`includedActive` INTEGER, PRIMARY KEY(`epochDay`))"
+                )
+            }
+        }
+
         fun create(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "gymnam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
     }
 }

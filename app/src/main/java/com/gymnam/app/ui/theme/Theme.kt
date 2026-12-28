@@ -39,33 +39,35 @@ data class Palette(
     val accentLight: Color, val accentDark: Color,
     val bgLight: Color, val bgDark: Color,
     val cardLight: Color, val cardDark: Color,
+    // The accent made darker, for TEXT on light backgrounds (contrast at least 4.6 : 1).
+    val textLight: Color,
 )
 
 // Colors for protein, carbs, fat bars, and the "over goal" warning color.
-data class MacroColors(val protein: Color, val carbs: Color, val fat: Color, val over: Color)
+data class MacroColors(val protein: Color, val carbs: Color, val fat: Color, val over: Color, val overText: Color)
 
 // The 5 palettes in Settings: mint (default), peach, lavender, sky, rose.
 val Palettes = listOf(
     Palette("mint", com.gymnam.app.R.string.palette_mint,
         Color(0xFF7CC6AE), Color(0xFF8FD4BD),
         Color(0xFFF4FAF7), Color(0xFF141917),
-        Color(0xFFFFFFFF), Color(0xFF1E2522)),
+        Color(0xFFFFFFFF), Color(0xFF1E2522), Color(0xFF467062)),
     Palette("peach", com.gymnam.app.R.string.palette_peach,
         Color(0xFFF2A983), Color(0xFFF5B896),
         Color(0xFFFFF7F2), Color(0xFF1B1613),
-        Color(0xFFFFFFFF), Color(0xFF27201C)),
+        Color(0xFFFFFFFF), Color(0xFF27201C), Color(0xFF885F49)),
     Palette("lavender", com.gymnam.app.R.string.palette_lavender,
         Color(0xFFA99BE0), Color(0xFFB9ADEA),
         Color(0xFFF8F6FD), Color(0xFF16141C),
-        Color(0xFFFFFFFF), Color(0xFF211E29)),
+        Color(0xFFFFFFFF), Color(0xFF211E29), Color(0xFF685F8A)),
     Palette("sky", com.gymnam.app.R.string.palette_sky,
         Color(0xFF86B9E6), Color(0xFF99C6EE),
         Color(0xFFF4F8FD), Color(0xFF12161B),
-        Color(0xFFFFFFFF), Color(0xFF1C2229)),
+        Color(0xFFFFFFFF), Color(0xFF1C2229), Color(0xFF4D6A84)),
     Palette("rose", com.gymnam.app.R.string.palette_rose,
         Color(0xFFE8A0B4), Color(0xFFEFB3C3),
         Color(0xFFFDF5F7), Color(0xFF1B1416),
-        Color(0xFFFFFFFF), Color(0xFF281E21)),
+        Color(0xFFFFFFFF), Color(0xFF281E21), Color(0xFF845B67)),
 )
 
 // Find a palette by its id; if not found, use the first one (mint).
@@ -76,7 +78,7 @@ fun paletteById(id: String) = Palettes.firstOrNull { it.id == id } ?: Palettes.f
 // alpha = transparency: 0.25f means 25% strength (used for the ring's track).
 private fun scheme(p: Palette, dark: Boolean): ColorScheme {
     val ink = if (dark) Color(0xFFECEAE8) else Color(0xFF2B2A33)
-    val soft = if (dark) Color(0xFFA9A6A3) else Color(0xFF77757F)
+    val soft = if (dark) Color(0xFFA9A6A3) else Color(0xFF6B6973)
     val accent = if (dark) p.accentDark else p.accentLight
     val onAccent = Color(0xFF1F1F24)
     return if (dark) darkColorScheme(
@@ -102,9 +104,9 @@ private fun scheme(p: Palette, dark: Boolean): ColorScheme {
 
 // Protein = blue, carbs = yellow, fat = pink, over = soft red (lighter in dark mode).
 fun macroColors(dark: Boolean) = if (dark)
-    MacroColors(Color(0xFF9FC8F0), Color(0xFFF2D58C), Color(0xFFF0A9BE), Color(0xFFF08C8C))
+    MacroColors(Color(0xFF9FC8F0), Color(0xFFF2D58C), Color(0xFFF0A9BE), Color(0xFFF08C8C), Color(0xFFF08C8C))
 else
-    MacroColors(Color(0xFF7FB2E5), Color(0xFFEBC56A), Color(0xFFE590A8), Color(0xFFE07070))
+    MacroColors(Color(0xFF7FB2E5), Color(0xFFEBC56A), Color(0xFFE590A8), Color(0xFFE07070), Color(0xFFB94A4A))
 
 // Corner roundness: small 12 dp, medium 20 dp, large 28 dp (cards), extra-large 32 dp.
 private val AppShapes = Shapes(
@@ -135,7 +137,8 @@ fun GymNamTheme(paletteId: String, themeMode: String = "system", content: @Compo
         else -> isSystemInDarkTheme()
     }
     // LocalDarkTheme lets any screen ask "is the app dark right now?" via isAppDark().
-    CompositionLocalProvider(LocalDarkTheme provides dark) {
+    val p = paletteById(paletteId)
+    CompositionLocalProvider(LocalDarkTheme provides dark, LocalAccentText provides if (dark) p.accentDark else p.textLight) {
         MaterialTheme(
             colorScheme = scheme(paletteById(paletteId), dark),
             shapes = AppShapes,
@@ -151,3 +154,9 @@ val LocalDarkTheme = staticCompositionLocalOf { false }
 /** Use this instead of isSystemInDarkTheme(), so the Light/Dark choice in Settings is respected. */
 @Composable
 fun isAppDark(): Boolean = LocalDarkTheme.current
+
+private val LocalAccentText = staticCompositionLocalOf { Color(0xFF467062) }
+
+/** The palette color to use for TEXT and small icons: readable on light and dark backgrounds. */
+@Composable
+fun accentText(): Color = LocalAccentText.current

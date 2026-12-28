@@ -10,11 +10,20 @@
 //     - My foods / Recent / My meals tabs -> those lists.
 //  4. A note that values are estimates, and the Open Food Facts credit (required
 //     by its open data license).
+//  After adding a food you stay here to add more; "Done" goes back to Today.
 // Tapping a food opens PortionSheet; long-pressing one of YOUR foods or meals
 // offers to delete it. The brain is PickerViewModel.kt.
 // ==============================================================================
 package com.gymnam.app.ui.picker
 
+import kotlinx.coroutines.launch
+import com.gymnam.app.ui.theme.accentText
+import com.gymnam.app.data.Catalog
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.Button
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
@@ -53,10 +62,10 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.gymnam.app.ui.common.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
@@ -102,7 +111,9 @@ fun PickerScreen(
     onBack: () -> Unit,
     onScan: () -> Unit,
     onManual: (barcode: String?) -> Unit,
-    onLogged: () -> Unit
+    snackbar: SnackbarHostState,
+    typedIn: StateFlow<Int>,          // foods added with the manual editor from here
+    onDone: () -> Unit
 ) {
     val query by vm.query.collectAsStateWithLifecycle()
     val tab by vm.tab.collectAsStateWithLifecycle()
@@ -119,6 +130,18 @@ fun PickerScreen(
     val focus = remember { FocusRequester() }
     val focusManager = LocalFocusManager.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val added = vm.added.collectAsStateWithLifecycle().value + typedIn.collectAsStateWithLifecycle().value
+    val addedMsg = stringResource(R.string.logged)
+    val undoLabel = stringResource(R.string.undo)
+    // After adding: clear the search, stay here, and offer Undo.
+    fun afterAdd(ids: List<Long>) {
+        vm.setQuery("")
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            if (snackbar.showSnackbar(addedMsg, undoLabel, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) vm.undoAdd(ids)
+        }
+    }
     var confirmDelete by remember { mutableStateOf<Any?>(null) }
 
     // When a barcode arrives, look it up (see PickerViewModel.onBarcode).
@@ -158,6 +181,8 @@ fun PickerScreen(
                 }),
                 modifier = Modifier.weight(1f).focusRequester(focus)
             )
+            if (added > 0) Button(onClick = onDone, shape = CircleShape, contentPadding = PaddingValues(horizontal = 14.dp),
+                modifier = Modifier.padding(start = 8.dp)) { Text(stringResource(R.string.done_count, added), maxLines = 1) }
         }
 
         // Quick actions + tabs
@@ -203,7 +228,8 @@ fun PickerScreen(
             }
             // Filters a tab's list by what you typed in the search box.
             fun filtered(list: List<FoodItem>) =
-                if (query.isBlank()) list else list.filter { it.name.contains(query.trim(), ignoreCase = true) }
+                if (query.isBlank()) list
+                else Catalog.searchWords(query).let { w -> list.filter { Catalog.matches(Catalog.normalize(it.name), w) } }
 
             when (tab) {
                 PickerTab.ALL -> if (query.isBlank()) {
@@ -257,7 +283,7 @@ fun PickerScreen(
         }
     }
 
-    // A food was tapped: show the portion sheet. After adding, return to Today.
+    // A food was tapped: show the portion sheet. After adding, stay to add more.
     selected?.let { item ->
         PortionSheet(
             item = item,
@@ -265,7 +291,7 @@ fun PickerScreen(
             onDismiss = { vm.select(null) },
             onLog = { amount, grams, meal, save ->
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                vm.log(item, amount, grams, meal, save) { vm.select(null); onLogged() }
+                vm.log(item, amount, grams, meal, save) { ids -> vm.select(null); afterAdd(ids) }
             }
         )
     }
@@ -273,7 +299,7 @@ fun PickerScreen(
     selectedMeal?.let { m ->
         MealSheet(m, vm.initialMeal, onDismiss = { vm.selectMeal(null) }) { meal ->
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            vm.logMeal(m, meal) { vm.selectMeal(null); onLogged() }
+            vm.logMeal(m, meal) { ids -> vm.selectMeal(null); afterAdd(ids) }
         }
     }
     // The "Delete?" dialog for one of your foods or meals.
@@ -433,7 +459,7 @@ private fun Badge(text: String) {
 // Header = small section title; Hint = grey helper text. Also used by other screens.
 @Composable
 internal fun Header(text: String) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+    Text(text, style = MaterialTheme.typography.titleSmall, color = accentText(),
         modifier = Modifier.padding(top = 8.dp, start = 4.dp))
 }
 

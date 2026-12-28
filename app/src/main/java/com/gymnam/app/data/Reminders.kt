@@ -10,6 +10,8 @@
 // ==============================================================================
 package com.gymnam.app.data
 
+import java.time.ZonedDateTime
+import java.time.ZoneId
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -22,8 +24,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.gymnam.app.GymNamApp
@@ -41,42 +43,60 @@ import kotlin.math.roundToInt
 /** Optional notifications. Both are off until you turn them on in Settings. */
 object Reminders {
     private const val CHANNEL = "reminders"
-    private const val LOG_WORK = "log-reminder"
-    private const val WEEKLY_WORK = "weekly-summary"
+    private const val LOG_WORK = "log-reminder-v2"
+    private const val WEEKLY_WORK = "weekly-summary-v2"
 
-    // Re-reads your settings and schedules or cancels each notification.
-    // setInitialDelay = wait until the first time (e.g. tonight 8 PM), then repeat
-    // every 1 day / 7 days. UPDATE = replace the old schedule if the hour changed.
+    // HOW THE SCHEDULE WORKS: each reminder is ONE job for the next date and time. When it
+    // runs, it schedules the following one. (Before app 1.2 it was a "repeat every 24 h"
+    // job: Android ignored a new hour after the first reminder, and the time drifted.)
     /** Re-applies the schedule from settings. Safe to call any time. */
     fun sync(context: Context, s: AppSettings) {
         val wm = WorkManager.getInstance(context)
-        if (s.logReminder) wm.enqueueUniquePeriodicWork(
-            LOG_WORK, ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<LogReminderWorker>(1, TimeUnit.DAYS)
-                .setInitialDelay(delayUntil(nextAt(s.logReminderHour)), TimeUnit.MILLISECONDS).build()
-        ) else wm.cancelUniqueWork(LOG_WORK)
-
-        if (s.weeklySummary) {
-            val now = LocalDateTime.now()
-            var sunday = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).atTime(18, 0)
-            if (!sunday.isAfter(now)) sunday = sunday.plusWeeks(1)
-            wm.enqueueUniquePeriodicWork(
-                WEEKLY_WORK, ExistingPeriodicWorkPolicy.UPDATE,
-                PeriodicWorkRequestBuilder<WeeklySummaryWorker>(7, TimeUnit.DAYS)
-                    .setInitialDelay(delayUntil(sunday), TimeUnit.MILLISECONDS).build()
-            )
-        } else wm.cancelUniqueWork(WEEKLY_WORK)
+        wm.cancelUniqueWork("log-reminder"); wm.cancelUniqueWork("weekly-summary")   // the old kind
+        apply(context, LOG_WORK, if (s.logReminder) "${s.logReminderHour}" else null) { scheduleLog(context, s.logReminderHour, it) }
+        apply(context, WEEKLY_WORK, if (s.weeklySummary) "on" else null) { scheduleWeekly(context, it) }
     }
 
+    // want = what you chose (the hour), or null = off. The last choice is remembered in a tiny
+    // private file: if nothing changed, KEEP the pending job; if it did, REPLACE it.
+    // The time zone is part of it, so traveling re-schedules too.
+    private fun apply(context: Context, work: String, want: String?, schedule: (ExistingWorkPolicy) -> Unit) {
+        val prefs = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+        if (want == null) {
+            WorkManager.getInstance(context).cancelUniqueWork(work)
+            prefs.edit().remove(work).apply()
+            return
+        }
+        val key = "$want ${ZoneId.systemDefault().id}"
+        schedule(if (prefs.getString(work, null) == key) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE)
+        prefs.edit().putString(work, key).apply()
+    }
+
+    // APPEND_OR_REPLACE (used by the job itself) = "after I finish, this one is next".
+    fun scheduleLog(context: Context, hour: Int, policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) =
+        WorkManager.getInstance(context).enqueueUniqueWork(LOG_WORK, policy,
+            OneTimeWorkRequestBuilder<LogReminderWorker>()
+                .setInitialDelay(delayUntil(nextDaily(hour, LocalDateTime.now())), TimeUnit.MILLISECONDS).build())
+
+    fun scheduleWeekly(context: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.APPEND_OR_REPLACE) =
+        WorkManager.getInstance(context).enqueueUniqueWork(WEEKLY_WORK, policy,
+            OneTimeWorkRequestBuilder<WeeklySummaryWorker>()
+                .setInitialDelay(delayUntil(nextSunday(LocalDateTime.now())), TimeUnit.MILLISECONDS).build())
+
     // The next time the clock shows that hour: today if still ahead, otherwise tomorrow.
-    private fun nextAt(hour: Int): LocalDateTime {
-        val now = LocalDateTime.now()
+    fun nextDaily(hour: Int, now: LocalDateTime): LocalDateTime {
         val t = now.toLocalDate().atTime(hour, 0)
         return if (t.isAfter(now)) t else t.plusDays(1)
     }
 
-    // Milliseconds from now until that time (never negative).
-    private fun delayUntil(t: LocalDateTime) = Duration.between(LocalDateTime.now(), t).toMillis().coerceAtLeast(0)
+    /** Next Sunday at 6 PM. */
+    fun nextSunday(now: LocalDateTime): LocalDateTime {
+        val t = now.toLocalDate().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY)).atTime(18, 0)
+        return if (t.isAfter(now)) t else t.plusWeeks(1)
+    }
+
+    // How long to wait, counting real time (so a daylight-saving change doesn't shift it).
+    private fun delayUntil(t: LocalDateTime) = Duration.between(ZonedDateTime.now(), t.atZone(ZoneId.systemDefault())).toMillis().coerceAtLeast(0)
 
     // Shows the notification. On Android 13+ (version 33) the app must have your
     // permission to post notifications; if not, it silently does nothing.
@@ -110,7 +130,9 @@ object Reminders {
 class LogReminderWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(ctx, p) {
     override suspend fun doWork(): Result {
         val app = applicationContext as GymNamApp
-        if (!app.settings.settings.first().logReminder) return Result.success()
+        val s = app.settings.settings.first()
+        if (!s.logReminder) return Result.success()
+        Reminders.scheduleLog(app, s.logReminderHour)   // tomorrow's reminder
         val today = LocalDate.now().toEpochDay()
         if (app.db.foodDao().entriesForDayNow(today).isEmpty()) {
             Reminders.notify(app, 1, app.getString(R.string.notif_log_title), app.getString(R.string.notif_log_body))
@@ -129,6 +151,7 @@ class WeeklySummaryWorker(ctx: Context, p: WorkerParameters) : CoroutineWorker(c
         val app = applicationContext as GymNamApp
         val s = app.settings.settings.first()
         if (!s.weeklySummary) return Result.success()
+        Reminders.scheduleWeekly(app)   // next Sunday's summary
         val today = LocalDate.now().toEpochDay()
         val days = (today - 6..today).map { app.db.foodDao().entriesForDayNow(it) }.filter { it.isNotEmpty() }
         val avgKcal = if (days.isEmpty()) 0 else days.sumOf { d -> d.sumOf { it.calories } } / days.size

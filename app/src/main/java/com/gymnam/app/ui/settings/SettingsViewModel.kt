@@ -53,6 +53,7 @@ class SettingsViewModel(private val app: GymNamApp) : ViewModel() {
     fun setThemeMode(mode: String) = viewModelScope.launch { store.setThemeMode(mode) }
     fun setWidgetShowWeight(on: Boolean) = viewModelScope.launch { store.setWidgetShowWeight(on) }
     fun setAutoBackup(on: Boolean) = viewModelScope.launch { store.setAutoBackup(on) }
+    fun setBackupHealth(on: Boolean) = viewModelScope.launch { store.setBackupHealth(on) }
     fun clearMsg() { _msg.value = null }
     fun setLock(on: Boolean) = viewModelScope.launch { store.setLock(on) }
     fun setLogReminder(on: Boolean) = viewModelScope.launch { store.setLogReminder(on) }
@@ -68,7 +69,10 @@ class SettingsViewModel(private val app: GymNamApp) : ViewModel() {
     // wrong, then hide the spinner.
     private fun run(block: suspend () -> BackupMsg) = viewModelScope.launch {
         _working.value = true
-        _msg.value = runCatching { block() }.getOrElse { BackupMsg.Failed }
+        _msg.value = runCatching { block() }.getOrElse {
+            android.util.Log.w("GymNam", "Backup problem", it)   // shows in Android Studio's Logcat
+            BackupMsg.Failed
+        }
         _working.value = false
     }
 

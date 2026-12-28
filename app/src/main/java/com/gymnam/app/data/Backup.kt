@@ -10,12 +10,16 @@
 //    (keeps the newest 4).
 //  - schedule(): turns the weekly job on or off.
 //  - Csv: tiny helper that writes/reads CSV text correctly.
-// Settings and goals are NOT included in the backup.
+// Your goals, profile and look are included too (settings.csv, goal_history.csv).
+// Privacy switches, reminders and the profile photo are not.
+// The WEEKLY copy leaves out mood, symptoms, allergies and diets unless you ask for
+// them in Settings, because Downloads is a shared folder. A manual export has everything.
 // PRIVACY NOTE: the Downloads folder can be read by other apps you allow
 // to see your files; turn auto-backup off in Settings if you don't want that.
 // ==============================================================================
 package com.gymnam.app.data
 
+import kotlinx.coroutines.flow.first
 import android.content.ContentValues
 import android.content.Context
 import android.os.Environment
@@ -41,7 +45,7 @@ import java.util.zip.ZipOutputStream
  * Backup = one .zip with a plain CSV per table (opens in Excel / Google Sheets):
  *   food_log.csv, weight.csv, water.csv, exercise.csv, mood.csv, my_foods.csv, my_meals.csv, fridge.csv, recipes.csv
  * Restore replaces everything with the backup's contents, in one transaction (all or nothing).
- * Settings and goals are not included.
+ * Goals, profile, palette, units, allergies and diets are in settings.csv + goal_history.csv.
  */
 object Backup {
 
@@ -49,7 +53,8 @@ object Backup {
     // then one row per record. Lines end with \r\n (what Excel expects).
     // The invisible "BOM" mark at the start makes Excel show ñ and á correctly.
     // Dates are written as 2026-11-05 instead of the internal day numbers.
-    suspend fun export(app: GymNamApp, out: OutputStream) = withContext(Dispatchers.IO) {
+    // health = false leaves out mood, symptoms, allergies and diets (weekly copy).
+    suspend fun export(app: GymNamApp, out: OutputStream, health: Boolean = true) = withContext(Dispatchers.IO) {
         val db = app.db
         val f = db.foodDao(); val t = db.trackingDao(); val s = db.savedDao(); val fr = db.fridgeDao(); val r = db.recipeDao()
         ZipOutputStream(out.buffered()).use { zip ->
@@ -72,9 +77,12 @@ object Backup {
             put("exercise.csv", listOf("id", "date", "name", "emoji", "minutes", "kcal", "source", "created"),
                 t.allExercise().map { listOf(it.id, LocalDate.ofEpochDay(it.epochDay), it.name, it.emoji, it.minutes, it.kcal, it.source, it.createdAt) })
             // mood.csv (app 1.1): symptoms are ids like "nausea,bloating"; foods are separated by " | ".
-            put("mood.csv", listOf("id", "date", "mood", "symptoms", "foods", "note", "created"),
+            if (health) put("mood.csv", listOf("id", "date", "mood", "symptoms", "foods", "note", "created"),
                 app.db.moodDao().all().map { listOf(it.id, LocalDate.ofEpochDay(it.epochDay), it.mood, it.symptoms,
                     it.foodList.joinToString(" | "), it.note, it.createdAt) })
+            put("goal_history.csv", listOf("from_day", "kcal", "protein_g", "carbs_g", "fat_g", "included_active"),
+                db.goalDao().all().map { listOf(LocalDate.ofEpochDay(it.epochDay), it.calories, it.proteinG, it.carbsG, it.fatG, it.includedActive) })
+            put("settings.csv", listOf("key", "value"), app.settings.exportForBackup(health).map { (k, v) -> listOf(k, v) })
             put("my_foods.csv", listOf("id", "name", "emoji", "serving", "serving_g", "kcal", "protein_g", "carbs_g", "fat_g", "barcode", "created"),
                 s.foodsNow().map { listOf(it.id, it.name, it.emoji, it.servingName, it.servingG, it.kcal, it.proteinG, it.carbsG, it.fatG, it.barcode, it.createdAt) })
             put("my_meals.csv", listOf("id", "name", "emoji", "items_json", "created"),
@@ -132,6 +140,11 @@ object Backup {
             MoodEntry(m.l("id"), m.day("date") ?: return@mapNotNull null, m.l("created"), m.i("mood").coerceIn(1, 5),
                 m.s("symptoms"), m.s("foods").split(" | ").map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n"), m.s("note"))
         }
+        // Backups made before app 1.2 have no goals or settings: then yours stay as they are.
+        val goals = rows("goal_history.csv").mapNotNull { m ->
+            GoalDay(m.day("from_day") ?: return@mapNotNull null, m.i("kcal").takeIf { it > 0 } ?: return@mapNotNull null,
+                m.i("protein_g"), m.i("carbs_g"), m.i("fat_g"), m.dn("included_active")?.toInt())
+        }
         val foods = rows("my_foods.csv").map { m ->
             SavedFood(m.l("id"), m.s("name"), m.s("emoji"), m.s("serving"), m.d("serving_g"), m.d("kcal"), m.d("protein_g"),
                 m.d("carbs_g"), m.d("fat_g"), m.s("barcode").ifBlank { null }, m.l("created"))
@@ -155,8 +168,10 @@ object Backup {
             f.clear(); t.clearWeights(); t.clearWater(); t.clearExercise(); s.clearFoods(); s.clearMeals(); fr.clear(); r.clear()
             f.insertAll(food); t.insertWeights(weights); t.insertWaters(water); t.insertExercises(exercise)
             s.insertFoods(foods); s.insertMeals(meals); fr.insertAll(fridge); r.insertAll(recipes)
+            if (goals.isNotEmpty()) { db.goalDao().clear(); db.goalDao().insertAll(goals) }
             if (hasMood) { db.moodDao().clear(); db.moodDao().insertAll(moods) }
         }
+        if ("settings.csv" in tables) app.settings.importFromBackup(rows("settings.csv").associate { it.s("key") to it.s("value") })
         food.size
     }
 
@@ -179,7 +194,7 @@ object Backup {
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
         val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: error("Couldn't create backup file")
-        resolver.openOutputStream(uri)?.use { export(app, it) }
+        resolver.openOutputStream(uri)?.use { export(app, it, health = app.settings.settings.first().backupHealth) }
         resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
 
         // Prune: keep the newest 4 automatic backups this app created.

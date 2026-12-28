@@ -13,6 +13,7 @@
 // ==============================================================================
 package com.gymnam.app.ui.nav
 
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -157,7 +158,7 @@ private val tabs = listOf(
 // haptics = the small vibration when you tap tabs and the + button.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScaffold() {
+fun MainScaffold(openAdd: Boolean = false, onAddOpened: () -> Unit = {}) {
     val nav = rememberNavController()
     val snackbar = remember { SnackbarHostState() }
     // Shared so the + button logs into whichever day you're looking at
@@ -193,6 +194,17 @@ fun MainScaffold() {
     // Opens the food picker for the day currently shown on Today.
     fun openFood(meal: Meal) {
         nav.navigate(Routes.pick(day = todayVm.day.value.toEpochDay(), meal = meal))
+    }
+
+    // The widget's + button: go to today and open the food picker (once the screens are ready).
+    LaunchedEffect(openAdd, route != null) {
+        if (openAdd && route != null) {
+            onAddOpened()
+            sheetOpen = false; quick = null
+            nav.popBackStack(Routes.TODAY, inclusive = false)
+            todayVm.goToToday()
+            openFood(mealForNow(LocalTime.now().hour))
+        }
     }
 
     // Scaffold = Material Design's page frame: content area + bottom bar + snackbar
@@ -254,7 +266,8 @@ fun MainScaffold() {
                     onAddToMeal = { openFood(it) },
                     onEdit = { e -> nav.navigate(Routes.food(id = e.id, day = e.epochDay, meal = e.meal)) },
                     onAddExercise = { quick = "exercise" },
-                    onOpenCalendar = { nav.navigate(Routes.CALENDAR) }
+                    onOpenCalendar = { nav.navigate(Routes.CALENDAR) },
+                    onReviewActivity = { nav.navigate(Routes.SETUP) }
                 )
             }
             // Me page (tap your photo/logo). "Edit" opens the goal setup.
@@ -363,7 +376,7 @@ fun MainScaffold() {
                 com.gymnam.app.ui.setup.SetupScreen(vm, onDone = { nav.popBackStack() }, onCancel = { nav.popBackStack() })
             }
             composable(
-                // Manual food editor. After saving, jump straight back to Today.
+                // Manual food editor. After saving, go back to where you came from (Today or the picker).
                 Routes.FOOD,
                 arguments = listOf(
                     navArgument("id") { type = NavType.LongType; defaultValue = -1L },
@@ -377,7 +390,13 @@ fun MainScaffold() {
                 FoodEditorScreen(
                     viewModel(factory = AppViewModelFactory), inner,
                     onBack = { nav.popBackStack() },
-                    onSaved = { nav.popBackStack(Routes.TODAY, inclusive = false) }
+                    onSaved = {
+                        // Opened from the picker? Go back to it (to add more) and count this one.
+                        val prev = nav.previousBackStackEntry
+                        if (prev?.destination?.route == Routes.PICK)
+                            prev.savedStateHandle["typed"] = (prev.savedStateHandle.get<Int>("typed") ?: 0) + 1
+                        nav.popBackStack()
+                    }
                 )
             }
             composable(
@@ -399,7 +418,9 @@ fun MainScaffold() {
                     onBack = { nav.popBackStack() },
                     onScan = { nav.navigate(Routes.SCAN) },
                     onManual = { code -> nav.navigate(Routes.food(day = vm.day, meal = vm.initialMeal, barcode = code)) },
-                    onLogged = { nav.popBackStack(Routes.TODAY, inclusive = false) }
+                    snackbar = snackbar,
+                    typedIn = handle.getStateFlow("typed", 0),
+                    onDone = { nav.popBackStack(Routes.TODAY, inclusive = false) }
                 )
             }
             // Barcode camera. When a code is read, hand it to the previous screen and close.

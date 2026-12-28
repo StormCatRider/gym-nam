@@ -20,7 +20,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -47,7 +47,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import com.gymnam.app.ui.common.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -148,13 +148,11 @@ fun SettingsScreen(vm: SettingsViewModel, snackbar: SnackbarHostState, contentPa
     var p by remember { mutableStateOf("") }
     var c by remember { mutableStateOf("") }
     var f by remember { mutableStateOf("") }
-    var filled by remember { mutableStateOf(false) }
-    LaunchedEffect(s) {
+    // Refilled whenever the saved goal changes (for example after restoring a backup).
+    LaunchedEffect(s?.targets) {
         val t = s?.targets ?: return@LaunchedEffect
-        if (!filled) {
-            cal = t.calories.toString(); p = t.proteinG.toString()
-            c = t.carbsG.toString(); f = t.fatG.toString(); filled = true
-        }
+        cal = t.calories.toString(); p = t.proteinG.toString()
+        c = t.carbsG.toString(); f = t.fatG.toString()
     }
 
     // LazyColumn (instead of a long scrolling Column) only builds the cards that are on
@@ -368,6 +366,15 @@ fun SettingsScreen(vm: SettingsViewModel, snackbar: SnackbarHostState, contentPa
                         )
                     }
                     Switch(checked = s?.autoBackup == true, onCheckedChange = vm::setAutoBackup)
+                }
+                // Downloads is a shared folder, so health details stay out of the weekly copy unless you want them.
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.backup_health), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.backup_health_hint), style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = s?.backupHealth == true, onCheckedChange = vm::setBackupHealth)
                 }
                 TextButton(onClick = vm::backupNow, enabled = !working) { Text(stringResource(R.string.backup_now)) }
             }

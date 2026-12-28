@@ -58,6 +58,7 @@ Data flows back up the stack by itself. When something changes in the database, 
 | `Recipe.kt`, `BuiltInRecipes.kt` | Recipes (yours plus built-in) |
 | `FridgeMatch.kt` | "You have 4 of 6", and what cooking subtracts |
 | `Profile.kt` | **Your body profile and ALL the calorie and macro formulas** |
+| `DailyGoal.kt` | Which goal applies to each day, and how exercise adds to it |
 | `Units.kt` | Imperial ↔ metric (lb/kg, ft-in/cm, fl oz/ml/L). Data is always saved in imperial; metric is only for display and typing |
 | `Allergens.kt` | Allergy and diet keyword lists (EN/ES) behind the ⚠️ warnings |
 | `Mood.kt` | Mood log ("How do you feel?") and the "possible triggers" counter |
@@ -86,6 +87,8 @@ Data flows back up the stack by itself. When something changes in the database, 
 | `quick/` | Weight, water and exercise sheets (plus the MET exercise formula) |
 | `theme/Theme.kt` | Color palettes, corner roundness, text styles |
 | `common/Common.kt` | Shared pieces: rounded card, emoji circle, emoji guesser |
+| `common/Buttons.kt` | Text buttons with a darker, readable color |
+| `today/CopySheet.kt` | "Copy from another day" list |
 | `AppViewModels.kt` | Builds each screen's brain |
 | `widget/GymNamWidget.kt` | Home-screen widget |
 

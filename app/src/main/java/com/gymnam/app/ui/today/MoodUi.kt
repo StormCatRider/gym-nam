@@ -11,6 +11,10 @@
 // ==============================================================================
 package com.gymnam.app.ui.today
 
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,7 +81,7 @@ fun symptomLabel(s: Symptom): String = stringResource(when (s) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun MoodCard(moods: List<MoodEntry>, onPick: (Mood) -> Unit, onLongPress: (MoodEntry) -> Unit) {
+fun MoodCard(moods: List<MoodEntry>, onPick: (Mood) -> Unit, onDelete: (MoodEntry) -> Unit) {
     val timeFmt = remember { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT) }
     SoftCard(padding = 16.dp) {
         Text("💭  " + stringResource(R.string.mood_title), style = MaterialTheme.typography.titleMedium)
@@ -106,7 +110,7 @@ fun MoodCard(moods: List<MoodEntry>, onPick: (Mood) -> Unit, onLongPress: (MoodE
             }.joinToString(" · ")
             Row(
                 Modifier.fillMaxWidth().padding(top = 10.dp).clip(MaterialTheme.shapes.small)
-                    .combinedClickable(onClick = {}, onLongClick = { onLongPress(e) }),
+                    .combinedClickable(onClick = {}, onLongClick = { onDelete(e) }),
                 verticalAlignment = Alignment.Top
             ) {
                 Text(time, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -117,6 +121,9 @@ fun MoodCard(moods: List<MoodEntry>, onPick: (Mood) -> Unit, onLongPress: (MoodE
                     Text(moodLabel(e.moodEnum), style = MaterialTheme.typography.bodyMedium)
                     if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                }
+                IconButton(onClick = { onDelete(e) }) {
+                    Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }

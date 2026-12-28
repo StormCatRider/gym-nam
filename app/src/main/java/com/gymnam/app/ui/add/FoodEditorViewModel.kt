@@ -6,6 +6,7 @@
 // ==============================================================================
 package com.gymnam.app.ui.add
 
+import com.gymnam.app.data.Nutrition
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -52,6 +53,7 @@ class FoodEditorViewModel(
     private var emojiPicked = false
     var meal by mutableStateOf(handle.get<String>("meal")?.let { runCatching { Meal.valueOf(it) }.getOrNull() } ?: Meal.SNACK)
     var amount by mutableStateOf("1")
+        private set
     var unit by mutableStateOf(AmountUnit.SERVING)
     var calories by mutableStateOf("")
     var protein by mutableStateOf("")
@@ -63,6 +65,7 @@ class FoodEditorViewModel(
         if (isEdit) viewModelScope.launch {
             dao.byId(id)?.let { e ->
                 original = e
+                base = Nutrition(e.amount, e.unit, e.calories.toDouble(), e.proteinG, e.carbsG, e.fatG)
                 name = e.name; emoji = e.emoji; emojiPicked = true; meal = e.meal
                 amount = trim(e.amount); unit = e.unit
                 calories = e.calories.toString()
@@ -72,6 +75,35 @@ class FoodEditorViewModel(
     }
 
     // Typing a name suggests an emoji, until you pick one yourself.
+    // ----- Changing the amount of a logged food recalculates its numbers -----
+    // base = the last known "this amount has these calories and macros". Example: base is
+    // 100 g = 143 kcal; typing 200 g gives 143 x 200 / 100 = 286 kcal.
+    // Correct a number by hand and THAT becomes the new base. New foods don't recalculate,
+    // because there you're still typing the numbers from the label.
+    private var base: Nutrition? = null
+
+    fun updateAmount(v: String) {
+        amount = v
+        val b = base?.takeIf { it.unit == unit } ?: return
+        val n = b.scaledTo(v.toNumberOrNull() ?: return) ?: return
+        calories = n.kcal.roundToInt().toString()
+        protein = trimOrBlank(round1(n.protein)); carbs = trimOrBlank(round1(n.carbs)); fat = trimOrBlank(round1(n.fat))
+    }
+
+    fun editCalories(v: String) { calories = v; rebase() }
+    fun editProtein(v: String) { protein = v; rebase() }
+    fun editCarbs(v: String) { carbs = v; rebase() }
+    fun editFat(v: String) { fat = v; rebase() }
+
+    private fun rebase() {
+        if (!isEdit) return
+        val a = amount.toNumberOrNull()?.takeIf { it > 0 } ?: return
+        base = Nutrition(a, unit, calories.toNumberOrNull() ?: return, protein.toNumberOrNull() ?: 0.0,
+            carbs.toNumberOrNull() ?: 0.0, fat.toNumberOrNull() ?: 0.0)
+    }
+
+    private fun round1(d: Double) = Math.round(d * 10) / 10.0
+
     fun updateName(v: String) {
         name = v
         if (!emojiPicked) guessEmoji(v)?.let { emoji = it }
@@ -92,7 +124,7 @@ class FoodEditorViewModel(
             return if (k > 0) k.roundToInt() else null
         }
 
-    fun useMacroKcal() { kcalFromMacros?.let { calories = it.toString() } }
+    fun useMacroKcal() { kcalFromMacros?.let { editCalories(it.toString()) } }
 
     // busy = a save is in progress; ignores double taps so the food isn't saved twice.
     /** Returns true when saved. Calories fall back to the macro estimate if left blank. */

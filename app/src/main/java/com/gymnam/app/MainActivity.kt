@@ -13,6 +13,8 @@
 // ==============================================================================
 package com.gymnam.app
 
+import android.view.WindowManager
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.os.SystemClock
@@ -64,18 +66,18 @@ class MainActivity : FragmentActivity() {
 
     // "var" = a value that can change (unlike "val"). "mutableStateOf" makes it
     // special: when it changes, the screen redraws automatically.
-    // backgroundAt = the moment the app went to the background (0 = never).
-    /** Unlocked for this visit. Re-locks after 1 minute in the background. */
-    private var unlocked by mutableStateOf(false)
-    private var backgroundAt = 0L
+    // openAdd = the widget's + button was tapped, so open the food picker.
+    // (Whether the app is unlocked is kept in GymNamApp; it re-locks after 1 minute away.)
+    private var openAdd by mutableStateOf(false)
+    private val app get() = application as GymNamApp
 
     // Runs when the window is created (app opened, or phone rotated).
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Lets the app draw behind the status bar and navigation bar for a modern look.
         enableEdgeToEdge()
-        unlocked = savedInstanceState?.getBoolean("unlocked") ?: false   // rotating doesn't re-lock
-        val app = application as GymNamApp
+        // Only on a fresh open, so rotating doesn't open the picker again.
+        if (savedInstanceState == null) openAdd = intent?.action == ACTION_ADD
         // Everything inside setContent { ... } describes WHAT to show. This style is
         // called Jetpack Compose: you describe the screen, Compose draws it and redraws
         // it whenever the data it uses changes.
@@ -84,6 +86,7 @@ class MainActivity : FragmentActivity() {
             val settings: AppSettings? by app.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             // themeMode = Light / Dark / follow phone (Settings). LocalMetric tells every screen
             // whether to show kg/cm/ml or lb/ft/fl oz (see data/Units.kt).
+            LaunchedEffect(settings?.lockEnabled) { settings?.let { hideFromRecents(it.lockEnabled) } }
             settings?.let { s -> GymNamTheme(paletteId = s.paletteId, themeMode = s.themeMode) {
               // LocalDiet: your allergies/diets from the Me page, so any screen can show ⚠️ warnings.
               CompositionLocalProvider(
@@ -92,37 +95,51 @@ class MainActivity : FragmentActivity() {
               ) {
                 // "when" is like a list of if/else checks; the first one that is true wins.
                 when {
-                    s.lockEnabled && !unlocked -> LockScreen(::authenticate)
+                    s.lockEnabled && !app.unlocked -> LockScreen(::authenticate)
                     !s.onboarded -> {
                         val vm: SetupViewModel = viewModel(key = "first-setup", factory = viewModelFactory {
                             initializer { SetupViewModel(app.settings, app.db.trackingDao(), withTour = true) }
                         })
                         SetupScreen(vm, onDone = {}, onCancel = null)   // saving flips "onboarded" → app opens
                     }
-                    else -> MainScaffold()
+                    else -> MainScaffold(openAdd = openAdd, onAddOpened = { openAdd = false })
                 }
               }
             } }
         }
     }
 
-    // Android may destroy and rebuild the window (for example when you rotate the
-    // phone). This saves "unlocked" so a rotation doesn't ask for your fingerprint again.
-    override fun onSaveInstanceState(outState: Bundle) {
-        super.onSaveInstanceState(outState)
-        outState.putBoolean("unlocked", unlocked)
+    // The app was already open and the widget's + was tapped.
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_ADD) openAdd = true
+    }
+
+    // Closing the app for good (not just rotating) locks it again.
+    override fun onDestroy() {
+        if (isFinishing) app.unlocked = false
+        super.onDestroy()
+    }
+
+    // With the lock ON, the "recent apps" screen shows a blank card instead of your data.
+    // Android 13+ can hide just that preview. Older versions only have FLAG_SECURE, which
+    // also blocks screenshots of the app while the lock is on.
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+        else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     // onStop = the app just went to the background. Remember the time.
     override fun onStop() {
         super.onStop()
-        backgroundAt = SystemClock.elapsedRealtime()
+        app.backgroundAt = SystemClock.elapsedRealtime()
     }
 
     // onStart = the app came back. If it was away more than 60 seconds, lock again.
     override fun onStart() {
         super.onStart()
-        if (backgroundAt > 0 && SystemClock.elapsedRealtime() - backgroundAt > 60_000) unlocked = false
+        if (app.backgroundAt > 0 && SystemClock.elapsedRealtime() - app.backgroundAt > 60_000) app.unlocked = false
     }
 
     // Shows Android's own fingerprint / face / PIN prompt. The app never sees or
@@ -130,7 +147,7 @@ class MainActivity : FragmentActivity() {
     /** Fingerprint/face, or the phone's PIN/pattern/password as a fallback. Nothing is stored by the app. */
     fun authenticate() {
         val prompt = BiometricPrompt(this, ContextCompat.getMainExecutor(this), object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { unlocked = true }
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) { app.unlocked = true }
         })
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(getString(R.string.unlock_title))
@@ -150,6 +167,9 @@ class MainActivity : FragmentActivity() {
     // "companion object" holds helpers that belong to the class itself, so other
     // code can call MainActivity.canLock(...) without having the window open.
     companion object {
+        /** The widget's + button opens the app with this action. */
+        const val ACTION_ADD = "com.gymnam.app.ADD_FOOD"
+
         /** True when the phone has a screen lock or biometrics, i.e. the app lock can work. */
         fun canLock(activity: FragmentActivity): Boolean {
             val bm = BiometricManager.from(activity)

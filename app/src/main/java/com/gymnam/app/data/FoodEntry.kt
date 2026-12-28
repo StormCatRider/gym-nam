@@ -53,3 +53,13 @@ data class FoodEntry(
     // "= System.currentTimeMillis()" means: if nobody gives a value, use "right now".
     val createdAt: Long = System.currentTimeMillis()
 )
+
+/** "This amount has these calories and macros". Used to recalculate when you change the amount. */
+data class Nutrition(val amount: Double, val unit: AmountUnit, val kcal: Double, val protein: Double, val carbs: Double, val fat: Double) {
+    /** Everything multiplied by (new amount / this amount). null if either amount isn't above 0. */
+    fun scaledTo(newAmount: Double): Nutrition? {
+        if (amount <= 0 || newAmount <= 0) return null
+        val k = newAmount / amount
+        return Nutrition(newAmount, unit, kcal * k, protein * k, carbs * k, fat * k)
+    }
+}

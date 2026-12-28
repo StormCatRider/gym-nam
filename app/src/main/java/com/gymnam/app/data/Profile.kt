@@ -44,11 +44,13 @@ enum class Formula { MIFFLIN, KATCH }
 // Each level carries its multiplier ("factor") used in TDEE = BMR x factor.
 /** Physical activity level (PAL) multipliers commonly used with BMR to estimate TDEE. */
 enum class ActivityLevel(val factor: Double) {
-    SEDENTARY(1.2),      // desk job, little exercise
-    LIGHT(1.375),        // light exercise 1–3 days/week
-    MODERATE(1.55),      // moderate exercise 3–5 days/week
-    ACTIVE(1.725),       // hard exercise 6–7 days/week
-    VERY_ACTIVE(1.9)     // physical job + hard training
+    // Since app 1.2 these describe your day WITHOUT workouts: those are added when you log
+    // them (see data/DailyGoal.kt). Before, they included exercise and it counted twice.
+    SEDENTARY(1.2),      // sitting most of the day
+    LIGHT(1.375),        // on your feet part of the day
+    MODERATE(1.55),      // standing or walking most of the day
+    ACTIVE(1.725),       // physical work most of the day
+    VERY_ACTIVE(1.9)     // very heavy physical work all day
 }
 
 // Your answers from the setup screens. The values after "=" are the starting

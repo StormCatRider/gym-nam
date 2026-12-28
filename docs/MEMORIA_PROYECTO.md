@@ -3,7 +3,7 @@
 > Registro detallado de cómo se construyó la app, qué se decidió y por qué, cómo funciona por dentro y qué queda pendiente.
 > Sirve para retomar el proyecto en el futuro (tú o Claude en otra conversación) sin perder contexto.
 >
-> **Última actualización:** 12 de diciembre de 2026 · **Versión del código:** 1.1.0 (versionCode 7) · **Repositorio:** `StormCatRider/gym-nam` (público)
+> **Última actualización:** 28 de diciembre de 2026 · **Versión del código:** 1.2.0 (versionCode 8) · **Repositorio:** `StormCatRider/gym-nam` (público)
 
 ---
 
@@ -69,7 +69,7 @@ Se construyó con Claude entre el 5 y el 7 de noviembre de 2026. Fue por etapas:
 
 | Tema | Estado |
 |---|---|
-| Código | v1.1.0 en `main`; todas las funciones pedidas están construidas |
+| Código | v1.2.0; todas las funciones pedidas están construidas |
 | Compilación | ✅ Compila en GitHub Actions (debug + release + pruebas) y en Android Studio del usuario |
 | Pruebas automáticas | ✅ `LogicTest.kt` pasa (unidades, metas, alérgenos, detonantes) |
 | Repositorio | Público en GitHub (`StormCatRider/gym-nam`), sin archivo de licencia todavía |
@@ -96,6 +96,7 @@ Se construyó con Claude entre el 5 y el 7 de noviembre de 2026. Fue por etapas:
 | 6 nov | **v1.1.0:** unidades métricas, tema claro/oscuro, barra superior con foto, página "Yo", alergias, ánimo, calendario, versión release |
 | 7 nov | Se quitó la revisión "lint" del release (fallaba sin internet). El repositorio pasó a público |
 | 12 dic | Esta memoria |
+| 28 dic | **v1.2.0:** revisión del código, 6 errores corregidos, respaldo completo, firma fija y mejoras de uso (sección 18) |
 
 ---
 
@@ -172,7 +173,7 @@ Todas estas decisiones las tomó el usuario. Se respetan en cualquier cambio fut
 | compileSdk / targetSdk / minSdk | 36 / 35 / 29 |
 | Java | 17 |
 | Compose BOM | 2024.12.01 (Material 3 + iconos extendidos) |
-| Room | 2.6.1 (base de datos v5) |
+| Room | 2.6.1 (base de datos v6) |
 | DataStore Preferences | 1.1.1 |
 | Navigation Compose | 2.8.5 |
 | Lifecycle | 2.8.7 |
@@ -241,7 +242,7 @@ Pantalla (…Screen.kt)  →  ViewModel (…ViewModel.kt)  →  data/ (Dao, Sett
 
 ## 7. Datos: base de datos, ajustes y respaldos
 
-### Base de datos (Room, archivo `gymnam.db`, versión 5)
+### Base de datos (Room, archivo `gymnam.db`, versión 6)
 
 | Tabla | Para qué | Desde |
 |---|---|---|
@@ -250,8 +251,9 @@ Pantalla (…Screen.kt)  →  ViewModel (…ViewModel.kt)  →  data/ (Dao, Sett
 | `fridge_items`, `recipes` | Refrigerador / recetas propias | v3 |
 | `weight_entries` (uno por día), `water_entries`, `exercise_entries` (`source` = manual o hc) | Seguimiento | v4 |
 | `mood_entries` | Registro de ánimo: mood 1–5, síntomas, comidas sospechosas, nota | v5 (app 1.1) |
+| `goal_history` | Qué meta tenías desde cada fecha, y cuánta actividad ya incluye | v6 (app 1.2) |
 
-Las migraciones `1→2→3→4→5` conservan los datos.
+Las migraciones `1→2→3→4→5→6` conservan los datos.
 
 > **Regla:** si se agrega una tabla o columna, hay que subir `version` y escribir una migración nueva. Si no, la app falla en teléfonos con la versión anterior.
 
@@ -278,10 +280,12 @@ Valores por defecto: **internet apagado, candado apagado, Health Connect apagado
 - **Archivos incluidos:**
   - `food_log.csv`, `weight.csv`, `water.csv`, `exercise.csv`;
   - `mood.csv` (v1.1);
-  - `my_foods.csv`, `my_meals.csv`, `fridge.csv`, `recipes.csv`.
+  - `my_foods.csv`, `my_meals.csv`, `fridge.csv`, `recipes.csv`;
+  - `settings.csv` y `goal_history.csv` (v1.2): metas, perfil, apariencia, unidades, alergias y dietas.
 - **Restaurar:** reemplaza todo en una sola transacción (todo o nada). Si un respaldo viejo no trae `mood.csv`, el registro de ánimo actual se conserva.
 - **Respaldo automático semanal:** va a `Descargas/GymNam` y guarda los últimos 4.
-- **No se respaldan:** los ajustes ni la foto de perfil.
+- **El semanal no incluye** ánimo, síntomas, alergias ni dietas, salvo que se active en Ajustes. El manual incluye todo.
+- **No se respaldan:** candado, internet, Health Connect, recordatorios, peso en el widget ni la foto de perfil.
 
 ---
 
@@ -311,7 +315,7 @@ Valores por defecto: **internet apagado, candado apagado, Health Connect apagado
 | Calorías de una porción | kcal por porción × (gramos ÷ gramos de la porción) | `FoodItem.kt` |
 | Calorías a partir de macros | 4P + 4C + 9G | `FoodEditorViewModel.kt` |
 | Ejercicio | kcal = MET × kg × horas. MET: caminar 3.5, correr 9.8, bici 7.5, pesas 5.0, HIIT 8.0, nadar 8.0, deportes 7.0, yoga 2.5, otro 5.0 | `QuickAdd.kt` |
-| Presupuesto del día | meta + calorías de ejercicio | `TodayViewModel.kt` |
+| Presupuesto del día | meta + ejercicio que cuenta aparte (sección 18) | `DailyGoal.kt` |
 | Tendencia de peso | promedio de los pesajes de los últimos 7 días | `ProgressViewModel.kt` |
 | Sugerir actualizar metas | la tendencia se aleja 5 lb o más del peso con que se calcularon | `TodayViewModel.kt` |
 | Rachas | días seguidos con registro; cuenta desde hoy o desde ayer | `TodayViewModel.kt` |
@@ -394,8 +398,8 @@ Valores por defecto: **internet apagado, candado apagado, Health Connect apagado
 
 ### Versiones
 - **En GitHub:** `v1.0.0` y `v1.0.1`.
-- **En el código:** `1.1.0` / versionCode 7.
-- **Para el siguiente release:** usar la etiqueta `v1.1.0`. Las notas de versión se redactaron en la conversación.
+- **En el código:** `1.2.0` / versionCode 8.
+- **Para el siguiente release:** usar la etiqueta `v1.2.0` (la `v1.1.0` nunca se publicó).
 - **Cuidado al instalar un APK descargado:** si la app vino de Android Studio, hay que desinstalarla primero, porque la firma es distinta, y eso borra los datos. Conviene hacer un respaldo antes.
 
 ---
@@ -416,6 +420,7 @@ Valores por defecto: **internet apagado, candado apagado, Health Connect apagado
 | `25% de` en texto con formato | `%` sin escapar falla en tiempo de ejecución | Escribir `25%%` |
 | Coincidencias falsas en refrigerador y alergias (papaya → papa, panela → pan, etc.) | Coincidencia por subcadena | Reglas de palabra completa + listas de exclusión, probadas contra todo el catálogo |
 | 11 alimentos con valores incorrectos | Errores en carnes cocidas, cortes y tortilla de harina | Corregidos contra USDA (p. ej. molida 80/20 cocida → 272 kcal / 27 g P / 17.4 g G) |
+| La app se cerraba al exportar, restaurar, elegir foto o pedir permisos ("Can only use lower 16 bits for requestCode") | `biometric` traía `fragment` 1.2.5, incompatible con las ventanas de Android que devuelven una respuesta | `androidx.fragment:fragment:1.8.5` (v1.2) |
 | Cambio de día a medianoche | La pantalla quedaba en el día anterior | `todayFlow` + `TodayViewModel.onResume` |
 
 ---
@@ -445,7 +450,7 @@ Son apps separadas; se conectan por **Health Connect** y por **respaldos CSV con
 - Gym & Ñam **lee** calorías activas y pasos (crea una entrada diaria "Daily activity").
 - Gym & Ñam **escribe** nutrición y peso.
 - Gym Cat debe escribir `ExerciseSessionRecord` + `ActiveCaloriesBurnedRecord`. Así sus calorías suman solas al presupuesto de Gym & Ñam.
-- **Evitar doble conteo:** no registrar el mismo entrenamiento también a mano en Gym & Ñam.
+- **Doble conteo:** si un entrenamiento está a mano y en Health Connect, solo se suma el mayor (v1.2).
 
 **Convenciones compartidas:**
 - `epochDay` para fechas;
@@ -458,9 +463,10 @@ Son apps separadas; se conectan por **Health Connect** y por **respaldos CSV con
 
 ## 15. Pendientes e ideas
 
-- [ ] Decidir el respaldo automático en la carpeta pública: ¿apagado por defecto o cifrado?
+- [x] Respaldo automático en la carpeta pública: desde la v1.2 omite los datos de salud, salvo que se activen.
+- [ ] Poner la llave de firma en GitHub (`docs/FIRMA.md`).
 - [ ] Agregar licencia al repo (MIT o GPL), ya que es público.
-- [ ] Publicar la versión `v1.1.0` en GitHub con los APK adjuntos.
+- [ ] Publicar la versión `v1.2.0` en GitHub con los APK adjuntos, después de poner la llave.
 - [ ] Selector de idioma dentro de la app (📱 Teléfono · English · Español) que funcione en Android 10+. Hoy, en Android 13+, el botón abre el ajuste de idioma de Android; en Android 10–12, la app solo sigue el idioma del teléfono.
 - [ ] Ícono de la app: decidir entre la hoja actual, el huevo cocido y el mango medio pelado (hay vistas previas de los dos últimos).
 - [ ] Antes de publicar para otras personas: llave de firma real, clave de TheMealDB (o quitar esa búsqueda) y política de privacidad.
@@ -498,3 +504,29 @@ Son apps separadas; se conectan por **Health Connect** y por **respaldos CSV con
 6. Si se tocaron alimentos o recetas: editar `tools/`, regenerar y correr `check_foods.py`.
 7. Subir `versionCode` y `versionName` en `app/build.gradle.kts` antes de cada versión publicada.
 8. Actualizar esta memoria al terminar.
+
+---
+
+## 18. Cambios de la v1.2.0
+
+### El ejercicio cuenta una sola vez (`data/DailyGoal.kt`)
+- **Problema:** el factor de actividad ya incluía los entrenamientos y la app volvía a sumarlos.
+- **Ahora:** el nivel de actividad describe el día **sin** entrenar, y cada entrenamiento se suma aparte.
+- **Health Connect** mide el movimiento de todo el día. Solo se suma lo que pasa de lo ya incluido:
+  - incluido = TDEE × 0.9 − BMR. TDEE es el gasto diario, BMR el gasto en reposo y 0.9 descuenta el ~10 % que se usa en digerir.
+  - Ejemplo: BMR 1,767 y TDEE 2,430 → 420 kcal. Si el reloj marca 700, se suman 280.
+- **Perfiles anteriores:** el ejercicio no suma hasta revisar el nivel de actividad. Una tarjeta en Hoy lo pide.
+
+### Otros errores corregidos
+- **Editar la cantidad** recalcula calorías y macros (`FoodEditorViewModel.kt`).
+- **Búsqueda:** entiende plurales e ignora palabras como "de" y "al" (`Catalog.kt`).
+- **Recordatorios:** cada aviso programa el siguiente, así que respetan la hora elegida (`Reminders.kt`).
+- **Candado:** si Android cierra la app, abre bloqueada. La vista previa de recientes queda oculta (`MainActivity.kt`).
+- **Días pasados:** se comparan con la meta que había entonces (`goal_history`).
+
+### Mejoras de uso
+- Después de agregar un alimento te quedas en el buscador; "Listo (n)" regresa a Hoy.
+- Copiar una comida (menú ⋮) o un día completo de las últimas 2 semanas.
+- Texto de botones más oscuro: contraste mínimo de 4.6 : 1 (`accentText()` en `Theme.kt`).
+- Opciones visibles: ⋮ en alimentos y bote de basura en ejercicio y ánimo.
+- Widget con modo oscuro y botón +.

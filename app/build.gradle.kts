@@ -28,11 +28,27 @@ android {
         applicationId = "com.gymnam.app"
         minSdk = 29          // Android 10+
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.1.0"
+        versionCode = 8
+        versionName = "1.2.0"
+    }
+
+    // SIGNATURE: Android only installs an update OVER an app if both were signed with the
+    // same key. GitHub's machines are new each time, so without this every APK would have a
+    // different key and updating would mean uninstalling (and losing your data).
+    // The key comes from the GitHub secret ANDROID_KEYSTORE_B64 (see docs/FIRMA.md). On your
+    // own PC these variables don't exist, and Android Studio uses your PC's debug key.
+    val keystore = System.getenv("GYMNAM_KEYSTORE")?.takeIf { it.isNotBlank() }
+    signingConfigs {
+        if (keystore != null) create("stable") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("GYMNAM_KEYSTORE_PASSWORD")?.ifBlank { null } ?: "android"
+            keyAlias = System.getenv("GYMNAM_KEY_ALIAS")?.ifBlank { null } ?: "androiddebugkey"
+            keyPassword = storePassword
+        }
     }
 
     buildTypes {
+        debug { if (keystore != null) signingConfig = signingConfigs.getByName("stable") }
         release {
             // "release" = the FAST version: code is optimized and shrunk (R8), and screens
             // scroll much more smoothly than the "debug" version Android Studio installs
@@ -40,10 +56,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with your computer's debug key so you can install it on your own phone
-            // (over the debug version, keeping your data). To publish on Google Play you'd
-            // create a real upload key instead (Build > Generate Signed App Bundle).
-            signingConfig = signingConfigs.getByName("debug")
+            // GitHub: the stable key above. Your PC: its debug key, so it installs over the
+            // debug version keeping your data. To publish on Google Play you'd create a real
+            // upload key instead (Build > Generate Signed App Bundle).
+            signingConfig = signingConfigs.getByName(if (keystore != null) "stable" else "debug")
         }
     }
     compileOptions {
@@ -99,6 +115,10 @@ dependencies {
 
     // Optional app lock (fingerprint / face / phone PIN) and optional Health Connect
     implementation("androidx.biometric:biometric:1.1.0")
+    // Biometric brings a very old "fragment" library (1.2.5) that CRASHES the app when it opens
+    // an Android window and waits for the answer (export, restore, photo, permissions).
+    // This line forces a newer one. Don't remove it while MainActivity is a FragmentActivity.
+    implementation("androidx.fragment:fragment:1.8.5")
     implementation("androidx.health.connect:connect-client:1.1.0")
 
     implementation("androidx.room:room-runtime:2.6.1")

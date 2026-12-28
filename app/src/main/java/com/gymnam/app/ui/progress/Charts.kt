@@ -111,7 +111,7 @@ fun WeightChart(weights: List<Point>, trend: List<Point>, from: Long, to: Long, 
 // or 120% of your goal, whichever is bigger.
 /** Calories per day as bars, with a dashed goal line. Long ranges are grouped into weekly averages. */
 @Composable
-fun CaloriesChart(byDay: List<Point>, goal: Int, overColor: Color, modifier: Modifier = Modifier) {
+fun CaloriesChart(byDay: List<Point>, goal: Int, overColor: Color, budgets: Map<Long, Int> = emptyMap(), modifier: Modifier = Modifier) {
     val accent = MaterialTheme.colorScheme.primary
     val goalColor = MaterialTheme.colorScheme.onSurfaceVariant
     // > 60 days: average each week (only days you logged), so bars stay readable.
@@ -119,6 +119,10 @@ fun CaloriesChart(byDay: List<Point>, goal: Int, overColor: Color, modifier: Mod
         val logged = w.filter { it.value > 0 }
         Point(w.first().day, if (logged.isEmpty()) 0.0 else logged.sumOf { it.value } / logged.size)
     } else byDay
+    // Which bars went over: each day (or the week's logged days) against what you could eat THEN.
+    val limits = if (byDay.size > 60) byDay.chunked(7).map { w ->
+        w.filter { it.value > 0 }.ifEmpty { w }.map { budgets[it.day] ?: goal }.average()
+    } else byDay.map { (budgets[it.day] ?: goal).toDouble() }
     val max = maxOf(bars.maxOfOrNull { it.value } ?: 0.0, goal * 1.2)
     val reveal = rememberReveal(byDay)
     Column(modifier) {
@@ -136,7 +140,7 @@ fun CaloriesChart(byDay: List<Point>, goal: Int, overColor: Color, modifier: Mod
                     if (p.value <= 0) return@forEachIndexed
                     val h = (p.value / max).toFloat() * size.height * reveal
                     drawRoundRect(
-                        if (p.value > goal * 1.05) overColor else accent,
+                        if (p.value > limits[i] * 1.05) overColor else accent,
                         topLeft = Offset(i * slot + (slot - w) / 2, size.height - h),
                         size = Size(w, h), cornerRadius = CornerRadius(w / 2, w / 2)
                     )

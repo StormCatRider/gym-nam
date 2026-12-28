@@ -228,7 +228,7 @@
     <string name="avg_protein">Prom. proteína</string>
     <string name="goal">Meta</string>
     <string name="backup_title">Respaldo y restauración</string>
-    <string name="backup_body">Exportar crea un .zip con archivos CSV (registro de comidas, peso, agua, ejercicio, Mis alimentos, Mis comidas, refri, recetas). Se abre en Excel o Sheets. Restaurar reemplaza tus datos actuales con un respaldo.</string>
+    <string name="backup_body">Exportar crea un .zip con archivos CSV con todo lo que registras, más tus metas, perfil, alergias y apariencia. Se abre en Excel o Sheets. Restaurar reemplaza tus datos actuales con un respaldo.</string>
     <string name="backup_exported">Respaldo exportado</string>
     <string name="backup_failed">Falló el respaldo. Prueba otra ubicación u otro archivo.</string>
     <string name="backup_restored">Restaurado (%1$d alimentos en tu registro)</string>
@@ -236,7 +236,7 @@
     <string name="export">Exportar</string>
     <string name="restore">Restaurar</string>
     <string name="restore_confirm_title">¿Restaurar este respaldo?</string>
-    <string name="restore_confirm_body">Todo en la app (registro, peso, agua, ejercicio, Mis alimentos, Mis comidas, refri, recetas) se reemplazará con el respaldo. Los ajustes y metas se quedan igual.</string>
+    <string name="restore_confirm_body">Todo lo que registraste se reemplazará con el respaldo, y también tus metas y perfil si el respaldo los trae. El candado, internet, Health Connect y los recordatorios se quedan igual.</string>
     <string name="best_streak">Mejor racha: %1$d días</string>
     <string name="days_logged">días registrados</string>
     <string name="burn_estimate">Estimado: %1$s MET × tus %2$s × tiempo. Edítalo si tu reloj dice otra cosa.</string>
@@ -249,7 +249,7 @@
     <string name="trend_7d">Tendencia 7 días</string>
     <string name="eaten_of_goal_burned">%1$d de %2$d kcal (+%3$d por ejercicio)</string>
     <string name="exercise">Ejercicio</string>
-    <string name="exercise_empty">Toca + para registrar un entrenamiento. Las calorías quemadas se suman a tu presupuesto de hoy.</string>
+    <string name="exercise_empty">Toca + para registrar un entrenamiento.</string>
     <string name="history">Historial</string>
     <string name="log_weight">Registrar peso</string>
     <string name="weight">Peso</string>
@@ -278,15 +278,15 @@
 
     <!-- Stage 5 -->
     <string name="act_sedentary">Sedentario</string>
-    <string name="act_sedentary_d">Trabajo de escritorio, poco ejercicio</string>
+    <string name="act_sedentary_d">Sentado casi todo el día (oficina, manejar)</string>
     <string name="act_light">Ligeramente activo</string>
-    <string name="act_light_d">Ejercicio ligero 1–3 días a la semana</string>
+    <string name="act_light_d">De pie parte del día (dar clases, tienda)</string>
     <string name="act_moderate">Moderadamente activo</string>
-    <string name="act_moderate_d">Ejercicio 3–5 días a la semana</string>
+    <string name="act_moderate_d">De pie o caminando casi todo el día (mesero, enfermería)</string>
     <string name="act_active">Muy activo</string>
-    <string name="act_active_d">Ejercicio intenso 6–7 días a la semana</string>
+    <string name="act_active_d">Trabajo físico casi todo el día (construcción, campo)</string>
     <string name="act_very_active">Extremadamente activo</string>
-    <string name="act_very_active_d">Trabajo físico más entrenamiento intenso</string>
+    <string name="act_very_active_d">Trabajo físico muy pesado todo el día</string>
     <string name="age">Edad</string>
     <string name="years">años</string>
     <string name="height">Estatura</string>
@@ -317,7 +317,7 @@
     <string name="hc_denied">Health Connect sigue apagado: no se permitieron todos los permisos.</string>
     <string name="hc_unavailable">Health Connect no está disponible en este teléfono. Instálalo o actualízalo desde Play Store.</string>
     <string name="hc_manage">Administrar permisos de Health Connect</string>
-    <string name="hc_double_note">Tip: si tu reloj ya cuenta un entrenamiento en las calorías activas, no lo registres también a mano o contará doble.</string>
+    <string name="hc_double_note">Si tu reloj ya cuenta un entrenamiento que también registras a mano, solo se suma el mayor de los dos.</string>
     <string name="how_calculated">Cómo lo calculamos</string>
     <string name="lock_title">Bloqueo de la app</string>
     <string name="lock_body">Pide huella, rostro o el PIN de tu teléfono al abrir la app.</string>
@@ -347,7 +347,7 @@
     <string name="rate_note_gain">Subir despacio (0.25–0.5 lb por semana) gana menos grasa.</string>
     <string name="setup_about_title">Sobre ti</string>
     <string name="setup_about_body">Solo se usa para calcular tu meta diaria. Se queda en este teléfono.</string>
-    <string name="setup_activity_title">¿Qué tan activo eres?</string>
+    <string name="setup_activity_title">¿Cómo es tu día, sin contar el ejercicio?</string>
     <string name="setup_goal_title">¿Cuál es tu meta?</string>
     <string name="setup_formula_title">Fórmula y proteína</string>
     <string name="setup_result_title">Tu meta diaria</string>
@@ -462,4 +462,24 @@
     <string name="mood_doctor_note">Si te cuesta respirar, se te hinchan la cara o la garganta, o te sientes muy mal, busca atención médica de inmediato.</string>
     <string name="made_me_sick">Me hizo sentir mal</string>
     <string name="calc_fat_metric">Grasa = 25%% de las calorías ÷ 9 (mínimo 0.66 g/kg) = %1$d g</string>
+
+    <!-- App 1.2 -->
+    <string name="copy_meal">Copiar de otro día</string>
+    <string name="copy_day">Copiar un día completo</string>
+    <string name="copy_hint">Toca un día para copiar sus alimentos aquí.</string>
+    <string name="copy_none">No hay nada registrado en las 2 semanas anteriores.</string>
+    <string name="copied">Copiado</string>
+    <string name="more_options">Más opciones</string>
+    <string name="done_count">Listo (%1$d)</string>
+    <string name="amount_recalc">Al cambiar la cantidad se recalculan las calorías y los macros.</string>
+    <string name="exercise_adds">Suma %1$d kcal a tu día.</string>
+    <string name="exercise_partly">Suma %1$d kcal a tu día; el resto ya está en tu meta o lo contó tu reloj.</string>
+    <string name="exercise_in_goal">No se suma: tu meta ya incluye el ejercicio.</string>
+    <string name="review_activity_title">Revisa tu nivel de actividad</string>
+    <string name="review_activity_body">Tu meta ya incluía el ejercicio, y al registrarlo contaba dos veces. Ahora eliges tu actividad sin contar entrenamientos, y cada uno se suma aparte. Mientras no la revises, el ejercicio no suma.</string>
+    <string name="review_activity_button">Revisar</string>
+    <string name="setup_activity_body">No cuentes entrenamientos: se suman aparte cuando los registras.</string>
+    <string name="backup_health">Incluir ánimo y alergias</string>
+    <string name="backup_health_hint">Apagado por defecto: Descargas es una carpeta compartida. Exportar a mano siempre incluye todo.</string>
+    <string name="widget_macros">P %1$d · C %2$d · G %3$d g</string>
 </resources>

@@ -40,7 +40,7 @@ private fun CreationExtras.app(): GymNamApp =
 val AppViewModelFactory = viewModelFactory {
     // One line per ViewModel. createSavedStateHandle() = the screen's arguments
     // (e.g. WHICH food to edit), passed from the navigation.
-    initializer { TodayViewModel(app().db.foodDao(), app().db.savedDao(), app().db.trackingDao(), app().settings, app().db.moodDao()) }
+    initializer { TodayViewModel(app().db.foodDao(), app().db.savedDao(), app().db.trackingDao(), app().settings, app().db.moodDao(), app().db.goalDao()) }
     initializer { FoodEditorViewModel(createSavedStateHandle(), app().db.foodDao(), app().db.savedDao()) }
     initializer {
         PickerViewModel(createSavedStateHandle(), app().db.foodDao(), app().db.savedDao(),
@@ -48,8 +48,8 @@ val AppViewModelFactory = viewModelFactory {
     }
     initializer { SettingsViewModel(app()) }
     initializer { MeViewModel(app()) }
-    initializer { CalendarViewModel(app().db.foodDao(), app().db.trackingDao(), app().db.moodDao(), app().settings) }
-    initializer { ProgressViewModel(app().db.foodDao(), app().db.trackingDao(), app().settings) }
+    initializer { CalendarViewModel(app().db.foodDao(), app().db.trackingDao(), app().db.moodDao(), app().settings, app().db.goalDao()) }
+    initializer { ProgressViewModel(app().db.foodDao(), app().db.trackingDao(), app().settings, app().db.goalDao()) }
     initializer { QuickAddViewModel(app().db.trackingDao()) }
     initializer {
         FridgeViewModel(app().db.fridgeDao(), app().db.recipeDao(), app().db.foodDao(),

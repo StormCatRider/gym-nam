@@ -108,8 +108,8 @@ class PickerViewModel(
             .mapLatest { (q, saved) ->
                 if (q.isBlank()) emptyList()
                 else {
-                    val words = Catalog.normalize(q).split(' ').filter { it.isNotBlank() }
-                    val mine = saved.filter { s -> Catalog.normalize(s.name).let { n -> words.all { n.contains(it) } } }
+                    val words = Catalog.searchWords(q)
+                    val mine = saved.filter { s -> Catalog.matches(Catalog.normalize(s.name), words) }
                     mine + catalog.search(q, spanish)
                 }
             }
@@ -128,6 +128,10 @@ class PickerViewModel(
     val selectedMeal: StateFlow<SavedMeal?> = _selectedMeal.asStateFlow()
 
     // Typing something new clears old online results (they'd be for the old words).
+    /** How many foods you've added since opening this screen (shown on the "Done" button). */
+    private val _added = MutableStateFlow(0)
+    val added: StateFlow<Int> = _added.asStateFlow()
+
     init {
         // A new query invalidates old online results.
         viewModelScope.launch {
@@ -178,7 +182,7 @@ class PickerViewModel(
     // If we know the grams, the diary stores grams ("240 g") because it's clearer
     // later than "1 serving". Brand names are added in parentheses.
     // saveToMine = also add it to My foods (for foods that aren't already there).
-    fun log(item: FoodItem, amount: Double, inGrams: Boolean, meal: Meal, saveToMine: Boolean, onDone: () -> Unit) {
+    fun log(item: FoodItem, amount: Double, inGrams: Boolean, meal: Meal, saveToMine: Boolean, onDone: (List<Long>) -> Unit) {
         val f = item.factor(amount, inGrams)
         // Store grams whenever we know them: "240 g" is clearer later than "1 serving".
         val (amt, unit) = when {
@@ -194,7 +198,8 @@ class PickerViewModel(
             proteinG = item.proteinG * f, carbsG = item.carbsG * f, fatG = item.fatG * f
         )
         viewModelScope.launch {
-            foodDao.insert(entry)
+            val id = foodDao.insert(entry)
+            _added.value++
             if (saveToMine && item.source != FoodSource.SAVED) {
                 savedDao.insertFood(
                     SavedFood(
@@ -204,19 +209,26 @@ class PickerViewModel(
                     )
                 )
             }
-            onDone()
+            onDone(listOf(id))
         }
     }
 
     // Logs every food of a saved meal at once, into the chosen day and meal.
-    fun logMeal(m: SavedMeal, meal: Meal, onDone: () -> Unit) = viewModelScope.launch {
-        foodDao.insertAll(m.items().map {
+    fun logMeal(m: SavedMeal, meal: Meal, onDone: (List<Long>) -> Unit) = viewModelScope.launch {
+        val ids = foodDao.insertAll(m.items().map {
             FoodEntry(
                 epochDay = day, meal = meal, name = it.name, emoji = it.emoji, amount = it.amount,
                 unit = it.unit, calories = it.calories, proteinG = it.proteinG, carbsG = it.carbsG, fatG = it.fatG
             )
         })
-        onDone()
+        _added.value += ids.size
+        onDone(ids)
+    }
+
+    /** "Undo" right after adding. */
+    fun undoAdd(ids: List<Long>) = viewModelScope.launch {
+        foodDao.deleteByIds(ids)
+        _added.value = (_added.value - ids.size).coerceAtLeast(0)
     }
 
     fun deleteSaved(item: FoodItem) = viewModelScope.launch {

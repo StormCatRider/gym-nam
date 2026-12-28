@@ -15,6 +15,7 @@
 // ==============================================================================
 package com.gymnam.app.ui.recipes
 
+import com.gymnam.app.ui.theme.accentText
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.horizontalScroll
 import com.gymnam.app.ui.theme.isAppDark
@@ -54,7 +55,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -250,7 +251,7 @@ private fun RecipeBody(r: RecipeModel, fridge: FridgeView) {
                     FlagChips(rememberFlags(ing.name))
                     match?.let {
                         Text(stringResource(R.string.in_fridge, it.name, formatQty(it.quantity, it.unit)),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            style = MaterialTheme.typography.bodySmall, color = accentText())
                     }
                 }
                 Text(

@@ -13,6 +13,7 @@
 // ==============================================================================
 package com.gymnam.app.ui.add
 
+import com.gymnam.app.ui.theme.accentText
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -47,7 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import com.gymnam.app.ui.common.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -153,7 +154,7 @@ fun FoodEditorScreen(vm: FoodEditorViewModel, contentPadding: PaddingValues, onB
             SoftCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
-                        value = vm.amount, onValueChange = { vm.amount = it },
+                        value = vm.amount, onValueChange = vm::updateAmount,
                         label = { Text(stringResource(R.string.amount)) },
                         singleLine = true, keyboardOptions = decimal,
                         shape = MaterialTheme.shapes.medium,
@@ -166,9 +167,11 @@ fun FoodEditorScreen(vm: FoodEditorViewModel, contentPadding: PaddingValues, onB
                     FilterChip(vm.unit == AmountUnit.SERVING, { vm.unit = AmountUnit.SERVING },
                         label = { Text(stringResource(R.string.unit_serving)) }, shape = CircleShape)
                 }
+                if (vm.isEdit) Text(stringResource(R.string.amount_recalc), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 Spacer(Modifier.height(10.dp))
                 OutlinedTextField(
-                    value = vm.calories, onValueChange = { vm.calories = it },
+                    value = vm.calories, onValueChange = vm::editCalories,
                     label = { Text(stringResource(R.string.calories)) },
                     singleLine = true, keyboardOptions = decimal,
                     shape = MaterialTheme.shapes.medium,
@@ -176,9 +179,9 @@ fun FoodEditorScreen(vm: FoodEditorViewModel, contentPadding: PaddingValues, onB
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MacroField(vm.protein, { vm.protein = it }, stringResource(R.string.protein_g), decimal, Modifier.weight(1f))
-                    MacroField(vm.carbs, { vm.carbs = it }, stringResource(R.string.carbs_g), decimal, Modifier.weight(1f))
-                    MacroField(vm.fat, { vm.fat = it }, stringResource(R.string.fat_g),
+                    MacroField(vm.protein, vm::editProtein, stringResource(R.string.protein_g), decimal, Modifier.weight(1f))
+                    MacroField(vm.carbs, vm::editCarbs, stringResource(R.string.carbs_g), decimal, Modifier.weight(1f))
+                    MacroField(vm.fat, vm::editFat, stringResource(R.string.fat_g),
                         decimal.copy(imeAction = ImeAction.Done), Modifier.weight(1f))
                 }
                 val est = vm.kcalFromMacros
@@ -186,7 +189,7 @@ fun FoodEditorScreen(vm: FoodEditorViewModel, contentPadding: PaddingValues, onB
                     Text(
                         stringResource(R.string.from_macros, est ?: 0),
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = accentText(),
                         modifier = Modifier.padding(top = 10.dp).clickable { vm.useMacroKcal() }
                     )
                 }

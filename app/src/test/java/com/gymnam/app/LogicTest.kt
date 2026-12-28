@@ -12,6 +12,13 @@
 // ==============================================================================
 package com.gymnam.app
 
+import com.gymnam.app.data.includedActiveKcal
+import com.gymnam.app.data.goalFor
+import com.gymnam.app.data.Reminders
+import com.gymnam.app.data.Nutrition
+import com.gymnam.app.data.GoalDay
+import com.gymnam.app.data.Catalog
+import com.gymnam.app.data.AmountUnit
 import com.gymnam.app.data.ActivityLevel
 import com.gymnam.app.data.Allergens
 import com.gymnam.app.data.DietPrefs
@@ -109,5 +116,53 @@ class LogicTest {
         val s = suspectCounts(bad)
         assertEquals(1, s.size)              // only Milk shows up 2+ times (Leche is a different word)
         assertEquals(2, s[0].times)
+    }
+
+    // ---------- App 1.2: goal of each day and exercise counted once (data/DailyGoal.kt) ----------
+    @Test fun exerciseCountsOnce() {
+        assertEquals(420, includedActiveKcal(bmr = 1767, tdee = 2430))
+        val g = GoalDay(0, 2000, 150, 200, 67, includedActive = 420)
+        assertEquals(300, g.exerciseBonus(manualKcal = 300, hcKcal = 0))
+        assertEquals(280, g.exerciseBonus(manualKcal = 0, hcKcal = 700))     // only the extra
+        assertEquals(0, g.exerciseBonus(manualKcal = 0, hcKcal = 200))       // never negative
+        assertEquals(300, g.exerciseBonus(manualKcal = 300, hcKcal = 700))   // same workout twice: the larger
+        assertEquals(2000, g.copy(includedActive = null).budget(300, 700))   // old profile: adds nothing
+    }
+
+    @Test fun pastDaysKeepTheirGoal() {
+        val current = GoalDay(100, 1800, 0, 0, 0)
+        val history = listOf(GoalDay(0, 2200, 0, 0, 0), GoalDay(50, 2000, 0, 0, 0), current)
+        assertEquals(2200, goalFor(49, 100, current, history).calories)
+        assertEquals(2000, goalFor(50, 100, current, history).calories)
+        assertEquals(1800, goalFor(100, 100, current, history).calories)
+        assertEquals(1800, goalFor(20, 100, current, emptyList()).calories)
+    }
+
+    @Test fun changingTheAmountRescales() {
+        val b = Nutrition(100.0, AmountUnit.GRAM, 143.0, 12.6, 0.7, 9.5)
+        assertEquals(286.0, b.scaledTo(200.0)!!.kcal, 0.001)
+        assertEquals(6.3, b.scaledTo(50.0)!!.protein, 0.001)
+        assertEquals(null, b.scaledTo(0.0))
+    }
+
+    @Test fun searchUnderstandsPlurals() {
+        fun hit(name: String, query: String) = Catalog.matches(Catalog.normalize(name), Catalog.searchWords(query))
+        assertTrue(hit("Tamal rojo de cerdo", "tamales"))
+        assertTrue(hit("Tortilla de maíz", "tortillas de maíz"))
+        assertTrue(hit("Taco al pastor", "tacos de pastor"))
+        assertTrue(hit("Quesadilla (frita)", "quesadillas"))
+        assertTrue(hit("Nuez de castilla", "nueces"))
+        assertTrue(hit("Leche entera", "leches"))
+        assertTrue(!hit("Lechuga romana", "leches"))
+        assertTrue(!hit("Papaya", "papas"))
+    }
+
+    @Test fun reminderTimes() {
+        val monday = java.time.LocalDateTime.of(2026, 12, 28, 19, 0)
+        assertEquals(monday.withHour(20), Reminders.nextDaily(20, monday))
+        assertEquals(monday.withHour(18).plusDays(1), Reminders.nextDaily(18, monday))
+        assertEquals(java.time.LocalDateTime.of(2027, 1, 3, 18, 0), Reminders.nextSunday(monday))
+        val sunday = java.time.LocalDateTime.of(2027, 1, 3, 18, 0)
+        assertEquals(sunday.plusWeeks(1), Reminders.nextSunday(sunday))
     }
 }
