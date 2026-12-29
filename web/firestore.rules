@@ -1,0 +1,33 @@
+// ==============================================================================
+// GUÍA EN LENGUAJE SENCILLO
+// Las reglas viven en los servidores de Google y deciden quién puede leer o
+// escribir. Se pegan en: consola de Firebase -> Firestore -> Reglas -> Publicar.
+//  - Cada persona solo puede tocar la carpeta que lleva SU identificador (uid).
+//  - Todo lo demás está cerrado, porque lo que no se permite se niega.
+// ==============================================================================
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ¿La persona que pide esto inició sesión y es la dueña de la carpeta?
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // Perfil, metas, ajustes y "Mis alimentos"
+    match /users/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['v', 'settings', 'profile', 'targets', 'goals', 'foods', 'dismissedLb']);
+
+      // Un documento por día: comidas, agua, ejercicio y peso
+      match /days/{day} {
+        allow read, delete: if isOwner(uid);
+        allow create, update: if isOwner(uid)
+          && day.matches('^[0-9]{1,6}$')
+          && request.resource.data.keys().hasOnly(['day', 'food', 'water', 'ex', 'weight'])
+          && request.resource.data.day is int;
+      }
+    }
+  }
+}

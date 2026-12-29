@@ -1,0 +1,51 @@
+# ==============================================================================
+# GUÍA EN LENGUAJE SENCILLO
+# Prueba la versión web y, solo si el cambio está en "main", la publica gratis en
+# GitHub Pages:  https://stormcatrider.github.io/gym-nam/
+# Antes de la primera vez: Settings -> Pages -> Source -> "GitHub Actions".
+# ==============================================================================
+name: Web
+
+on:
+  push:
+    branches: [main, web-pwa]
+    paths: ["web/**", "app/src/main/assets/foods.csv", ".github/workflows/web.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test web/tests/*.test.mjs
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency: pages
+    steps:
+      - uses: actions/checkout@v4
+      # Pone un número de versión nuevo para que los teléfonos sepan que hay actualización.
+      - run: |
+          sed -i "s/const VERSION = \"dev\"/const VERSION = \"${GITHUB_SHA::8}\"/" web/sw.js
+          rm -r web/tests web/firestore.rules
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+      - id: deploy
+        uses: actions/deploy-pages@v4

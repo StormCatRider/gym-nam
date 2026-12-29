@@ -530,3 +530,11 @@ Son apps separadas; se conectan por **Health Connect** y por **respaldos CSV con
 - Texto de botones más oscuro: contraste mínimo de 4.6 : 1 (`accentText()` en `Theme.kt`).
 - Opciones visibles: ⋮ en alimentos y bote de basura en ejercicio y ánimo.
 - Widget con modo oscuro y botón +.
+
+---
+
+## 19. Versión web (28 dic 2026)
+- **Motivo:** un amigo usa iPhone y el usuario no quiere pagar la cuenta de Apple.
+- **Decisiones del usuario:** versión web con login; Firebase como servidor gratis.
+- **Cómo está hecha:** PWA en `web/`, JavaScript sin herramientas de compilación, publicada con GitHub Pages. Detalles, configuración y pendientes en [`docs/WEB.md`](WEB.md).
+- **Rama:** `web-pwa`.

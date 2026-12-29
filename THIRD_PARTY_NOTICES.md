@@ -19,3 +19,6 @@
 Kotlin, kotlinx.coroutines, AndroidX / Jetpack (Core, Activity, Fragment, Lifecycle, Navigation, Compose UI,
 Material 3, Material Icons, Room, DataStore, CameraX, WorkManager, Glance, Biometric, Health Connect client),
 and ZXing core.
+
+## Web version (`web/`)
+- Firebase JavaScript SDK 13.5.1, © Google LLC, Apache License 2.0 (<https://www.apache.org/licenses/LICENSE-2.0>). Copied to `web/vendor/`; only the import addresses were changed so it loads from this site.

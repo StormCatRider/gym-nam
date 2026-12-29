@@ -1,0 +1,72 @@
+/* ============================================================================
+   GUÍA EN LENGUAJE SENCILLO
+   Colores y formas, iguales a Theme.kt de Android. Cada paleta tiene:
+   --a color principal claro, --ad el mismo para modo oscuro, --bl/--bd fondos,
+   --cd tarjeta oscura, --tx color para texto. app.js elige la paleta y el tema
+   poniendo data-palette y data-dark en <html>.
+   ========================================================================== */
+:root, [data-palette=mint] { --a:#7CC6AE; --ad:#8FD4BD; --bl:#F4FAF7; --bd:#141917; --cd:#1E2522; --tx:#467062 }
+[data-palette=peach] { --a:#F2A983; --ad:#F5B896; --bl:#FFF7F2; --bd:#1B1613; --cd:#27201C; --tx:#885F49 }
+[data-palette=lavender] { --a:#A99BE0; --ad:#B9ADEA; --bl:#F8F6FD; --bd:#16141C; --cd:#211E29; --tx:#685F8A }
+[data-palette=sky] { --a:#86B9E6; --ad:#99C6EE; --bl:#F4F8FD; --bd:#12161B; --cd:#1C2229; --tx:#4D6A84 }
+[data-palette=rose] { --a:#E8A0B4; --ad:#EFB3C3; --bl:#FDF5F7; --bd:#1B1416; --cd:#281E21; --tx:#845B67 }
+html { --acc:var(--a); --bg:var(--bl); --card:#fff; --ink:#2B2A33; --soft:#6B6973; --atx:var(--tx); --line:#00000014;
+  --prot:#7FB2E5; --carb:#EBC56A; --fatc:#E590A8; --over:#E07070; --overt:#B94A4A; color-scheme:light }
+html[data-dark] { --acc:var(--ad); --bg:var(--bd); --card:var(--cd); --ink:#ECEAE8; --soft:#A9A6A3; --atx:var(--ad); --line:#ffffff22;
+  --prot:#9FC8F0; --carb:#F2D58C; --fatc:#F0A9BE; --over:#F08C8C; --overt:#F08C8C; color-scheme:dark }
+* { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent }
+html { background:var(--bg) }
+body { font:16px/1.4 -apple-system,system-ui,Roboto,sans-serif; color:var(--ink); background:var(--bg); min-height:100dvh;
+  max-width:560px; margin:auto; padding-bottom:calc(110px + env(safe-area-inset-bottom)) }
+[hidden] { display:none!important }
+/* 16 px como mínimo en los campos: con menos, el iPhone hace zoom al escribir. */
+button,input,select { font:inherit; color:inherit }
+button { border:0; background:none; cursor:pointer; min-height:44px; touch-action:manipulation }
+:focus-visible { outline:3px solid var(--acc); outline-offset:2px }
+h1 { font-size:22px } h2 { font-size:17px } .soft { color:var(--soft); font-size:14px } .err { color:var(--overt); font-size:14px; min-height:20px }
+
+header { position:sticky; top:0; z-index:2; background:var(--acc); color:#1F1F24; border-radius:0 0 24px 24px;
+  padding:calc(10px + env(safe-area-inset-top)) 20px 12px; display:flex; align-items:center; gap:10px; font-weight:700; font-size:19px }
+header svg { width:30px; height:30px } header span:last-child { margin-left:auto; font-size:15px }
+main { padding:14px 16px; display:grid; gap:14px }
+main > *, .grid > * { min-width:0 }
+.card { background:var(--card); border-radius:28px; padding:18px; box-shadow:0 1px 3px #0000000d }
+.row { display:flex; align-items:center; gap:10px } .row > .grow, .grow { flex:1; min-width:0 } .grid { display:grid; gap:12px } .wrap { flex-wrap:wrap }
+.btn { background:var(--acc); color:#1F1F24; border-radius:99px; padding:10px 20px; font-weight:600; min-height:48px }
+.btn.full { width:100% } .btn.alt { background:color-mix(in srgb,var(--acc) 22%,transparent); color:var(--ink) } .btn.bad { background:none; color:var(--overt) }
+.btn:disabled { opacity:.5 } .link { color:var(--atx); font-weight:600; padding:6px 4px }
+.ico { width:44px; height:44px; border-radius:50%; background:color-mix(in srgb,var(--acc) 22%,transparent); font-size:20px; flex:none; display:grid; place-items:center }
+.ico:disabled { opacity:.35 } .plain { background:none; color:var(--atx); font-size:26px }
+
+.ring { position:relative; width:230px; max-width:100%; margin:4px auto 12px } .ring svg { display:block; width:100%; transform:rotate(-90deg) }
+.ring circle { fill:none; stroke-width:22; stroke-linecap:round } .ring .mid { position:absolute; inset:0; display:grid; place-content:center; text-align:center }
+.ring b { font-size:46px; line-height:1.1; font-variant-numeric:tabular-nums }
+.macros { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:18px; font-size:14px }
+.bar { height:10px; border-radius:9px; background:color-mix(in srgb,var(--c) 22%,transparent); margin:6px 0 4px; overflow:hidden } .bar i { display:block; height:100%; border-radius:9px; background:var(--c) }
+.item { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:8px 4px; border-radius:16px }
+.item .grow > div { overflow:hidden; text-overflow:ellipsis; white-space:nowrap } .item b { font-size:14px; font-weight:600; white-space:nowrap }
+
+nav { position:fixed; z-index:3; bottom:0; left:50%; translate:-50% 0; width:100%; max-width:560px; background:var(--card); border-radius:28px 28px 0 0; box-shadow:0 -2px 12px #0000001a;
+  display:grid; grid-template-columns:1fr 1fr 1fr 1fr; align-items:center; padding:8px 8px calc(8px + env(safe-area-inset-bottom)) }
+nav button { font-size:12px; color:var(--soft); display:grid; justify-items:center; line-height:1.3; min-height:52px; align-content:center } nav button span { font-size:21px }
+nav [aria-current] { color:var(--atx); font-weight:700 }
+nav .plus { justify-self:center; width:60px; height:60px; border-radius:50%; background:var(--acc); color:#1F1F24; font-size:32px }
+
+dialog { border:0; padding:20px 18px calc(24px + env(safe-area-inset-bottom)); background:var(--card); color:var(--ink); width:100%; max-width:560px; max-height:88dvh; overflow:auto;
+  margin:auto auto 0; border-radius:28px 28px 0 0; overscroll-behavior:contain } dialog::backdrop { background:#0007 }
+dialog[open] { animation:up .2s } @keyframes up { from { translate:0 40px; opacity:.4 } }
+label { display:grid; gap:4px; font-size:14px; color:var(--soft) }
+input:not([type=checkbox]), select { width:100%; min-height:48px; padding:10px 14px; border-radius:16px; border:1.5px solid var(--line); background:var(--bg); color:var(--ink); font-size:16px }
+input[type=checkbox] { width:22px; height:22px; accent-color:var(--atx); flex:none } .check { display:flex; align-items:center; gap:10px; min-height:44px; color:var(--ink) }
+.chips { display:flex; flex-wrap:wrap; gap:8px } .chip { border-radius:99px; padding:8px 16px; border:1.5px solid var(--line); font-size:15px }
+.chip[aria-pressed=true] { background:color-mix(in srgb,var(--acc) 30%,transparent); border-color:var(--acc); font-weight:600 }
+.chips.col .chip { width:100%; text-align:left; border-radius:18px; padding:12px 16px } .two { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+.tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px } .tiles button { display:grid; justify-items:center; gap:4px; font-size:13px; padding:12px 2px; border-radius:20px; background:color-mix(in srgb,var(--acc) 16%,transparent) } .tiles span { font-size:26px }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center } .stats b { display:block; font-size:19px } .big { font-size:30px; font-weight:700 }
+.chart { width:100%; display:block; margin:10px 0 4px } .chart text { fill:var(--soft); font-size:11px } details summary { cursor:pointer; min-height:44px; display:flex; align-items:center; color:var(--atx); font-weight:600 }
+table { width:100%; border-collapse:collapse; font-size:14px } td { padding:5px 0 } td:last-child { text-align:right; font-weight:600 }
+.swatch { width:18px; height:18px; border-radius:50%; display:inline-block; vertical-align:-4px; margin-right:6px }
+#toast { position:fixed; z-index:9; left:50%; translate:-50% 0; bottom:calc(100px + env(safe-area-inset-bottom)); display:flex; gap:12px; align-items:center; background:#2B2A33; color:#fff; border:1px solid #ffffff33; border-radius:18px; padding:4px 18px; min-height:48px; width:max-content; max-width:92vw; font-size:15px }
+#toast:empty { display:none } #toast button { color:#B8E0D2; font-weight:700 } .banner { background:color-mix(in srgb,var(--acc) 22%,var(--card)); font-size:14px; border-radius:20px; padding:12px 16px }
+@media (prefers-reduced-motion:reduce) { * { animation:none!important } }
+@media (min-width:640px) { dialog { margin:auto; border-radius:28px } }
